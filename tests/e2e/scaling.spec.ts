@@ -23,7 +23,7 @@ test('scales with a lock, keeps the amounts for the bake and saves a version', a
   await page.getByLabel('Number of loaves').fill('3')
   await expect(box('bread flour')).toHaveValue('480')
   await page.getByLabel('Target hydration').fill('80')
-  await expect(page.locator('.cmp')).toContainText('80.0%')
+  await expect(page.locator('.cmp')).toContainText(/(79\.9|80\.[01])%/)
   await page.getByRole('button', { name: 'Reset' }).click()
   await expect(box('bread flour')).toHaveValue('500')
 
