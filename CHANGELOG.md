@@ -2,6 +2,16 @@
 
 Crumbs uses [Semantic Versioning](https://semver.org). `VERSION` is the single source for the number.
 
+## [0.13.0] - 2026-12-27
+
+Phase 3: Personalised learning
+
+### Added
+
+- Step times learned from your bakes: the same recipe after three bakes, rising steps in any recipe after five.
+- Learned times are used when a bake starts and in the planner. The recipe keeps its own times, and each change says why.
+- A switch to turn learning off.
+
 ## [0.12.0] - 2026-12-27
 
 Phase 3: Baking Profile and analysis
