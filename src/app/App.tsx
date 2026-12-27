@@ -6,6 +6,8 @@ import { TimerCenter } from '../features/cooking/TimerCenter'
 import { AddRecipe } from '../features/import/AddRecipe'
 import { ImportReview } from '../features/import/ImportReview'
 import { ImportText } from '../features/import/ImportText'
+import { PlanDetail } from '../features/planner/PlanDetail'
+import { PlanForm } from '../features/planner/PlanForm'
 import { Planner } from '../features/planner/Planner'
 import { RecipeDetail } from '../features/recipes/RecipeDetail'
 import { RecipeEditor } from '../features/recipes/RecipeEditor'
@@ -16,18 +18,20 @@ import { FeedForm } from '../features/starters/FeedForm'
 import { StarterDetail } from '../features/starters/StarterDetail'
 import { StarterForm } from '../features/starters/StarterForm'
 import { Starters } from '../features/starters/Starters'
-import { db } from '../storage'
-import { Feedback, messageOf } from '../ui/feedback'
+import { db, plans } from '../storage'
+import { attempt, Feedback, messageOf } from '../ui/feedback'
 import { useLive, useRoute } from '../ui/hooks'
 import { Icon } from '../ui/Icon'
 
 const NAV = [['home', 'Home'], ['recipes', 'Recipes'], ['starters', 'Starters'], ['planner', 'Planner'], ['activity', 'Activity']] as const
 
 function screen(route: string): [section: string, view: ReactNode] {
-  const [, action, id] = /^(recipe|edit|scale|bake)-([0-9a-f-]{36})$/.exec(route) ?? []
+  const [, action, id] = /^(recipe|edit|scale|bake|plan|new-plan)-([0-9a-f-]{36})$/.exec(route) ?? []
   if (action === 'recipe') return ['recipes', <RecipeDetail key={id} id={id!} />]
   if (action === 'edit') return ['recipes', <RecipeEditor key={id} id={id!} />]
   if (action === 'bake') return ['recipes', <BakePage key={id} id={id!} />]
+  if (action === 'plan') return ['planner', <PlanDetail key={id} id={id!} />]
+  if (action === 'new-plan') return ['planner', <PlanForm key={id} recipeId={id!} />]
   if (action === 'scale') return ['recipes', <ScaleRecipe key={id} id={id!} />]
   const [, starterAction, starterId, feedingId] = /^(starter|edit-starter|feed)-([0-9a-f-]{36})(?:-([0-9a-f-]{36}))?$/.exec(route) ?? []
   if (starterAction === 'starter') return ['starters', <StarterDetail key={starterId} id={starterId!} />]
@@ -44,6 +48,7 @@ function screen(route: string): [section: string, view: ReactNode] {
     case 'import-review': return ['recipes', <ImportReview />]
     case 'recipes': return ['recipes', <RecipeList />]
     case 'starters': return ['starters', <Starters />]
+    case 'new-plan': return ['planner', <PlanForm key="new" recipeId={null} />]
     case 'planner': return ['planner', <Planner />]
     case 'activity': return ['activity', <Activity />]
     case 'about': return ['about', <Settings />]
@@ -70,6 +75,9 @@ export function App() {
     scrollTo(0, 0)
     main.current?.focus({ preventScroll: true })
   }, [route])
+  // A new feeding, a marked peak or a new plan moves the estimates of open plans.
+  const signs = useLive(async () => (await Promise.all([db.feedings.count(), db.observations.count(), db.plans.count()])).join(), [])
+  useEffect(() => { if (signs) void attempt(() => plans.refresh()) }, [signs])
   const [section, view] = screen(route)
   const slim = settings?.sidebarCollapsed ?? false
   return <>

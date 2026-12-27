@@ -2,6 +2,20 @@
 
 Crumbs uses [Semantic Versioning](https://semver.org). `VERSION` is the single source for the number.
 
+## [0.6.0] - 2026-12-27
+
+Phase 2: Smart Planner
+
+### Added
+
+- Plans that work back from the start of the dough to the starter feedings, fridge time included.
+- Four feed sizes, so the last feeding can stay out of the night.
+- Estimated windows with the reason for each feeding, and a warning when there is not enough time.
+- Plans follow the real feedings and marked peaks. Every change to an estimate is written down.
+- Calendar events for each time, and the rest of the recipe laid out after the dough.
+- Recipes without a starter can be planned too.
+- Database structure 2 and backup format 5. A recovery point is saved before the change.
+
 ## [0.5.0] - 2026-12-27
 
 Phase 1, Block 5: Cooking Mode. This completes Phase 1.

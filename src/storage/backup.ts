@@ -3,11 +3,12 @@
 import { z } from 'zod'
 import { auditSchema, importSourceSchema, nowIso, recipeSchema, versionSchema, type Media } from '../models/recipe'
 import { bakeSchema } from '../models/bake'
+import { planSchema } from '../models/plan'
 import { feedingSchema, observationSchema, starterSchema } from '../models/starter'
 import { audit, whileReplacing, type CrumbsDatabase } from './database'
 
-/** 1: v0.1.0. 2: import sources, parts, as-needed amounts. 3: starters, feedings, observations. 4: bakes. */
-export const BACKUP_FORMAT = 4
+/** 1: v0.1.0. 2: import sources, parts, as-needed amounts. 3: starters, feedings, observations. 4: bakes. 5: plans. */
+export const BACKUP_FORMAT = 5
 export const BACKUP_LIMIT = 100 * 1024 * 1024
 const PHOTO_LIMIT = 5 * 1024 * 1024
 
@@ -28,6 +29,7 @@ export const librarySchema = z.object({
   feedings: z.array(feedingSchema).max(1_000_000).default([]),
   observations: z.array(observationSchema).max(1_000_000).default([]),
   bakes: z.array(bakeSchema).max(100_000).default([]),
+  plans: z.array(planSchema).max(100_000).default([]),
 }).strict()
 export type LibraryData = z.infer<typeof librarySchema>
 /** Photos still in use by recipes and bakes. */
@@ -49,7 +51,7 @@ const unique = (values: string[]) => new Set(values).size === values.length
 
 /** Every recipe must reach its own versions, or nothing is restored. */
 export function checkLibrary(library: LibraryData) {
-  const { recipes, recipeVersions, importSources, starters, feedings, bakes } = library
+  const { recipes, recipeVersions, importSources, starters, feedings, bakes, plans } = library
   assertValid(LIBRARY_TABLES.every(name => unique(library[name].map(item => item.id))), 'The backup has the same record twice.')
   assertValid(unique(recipeVersions.map(v => `${v.recipeId}/${v.number}`)), 'The backup has the same version number twice.')
   const versions = new Map(recipeVersions.map(version => [version.id, version]))
@@ -59,6 +61,7 @@ export function checkLibrary(library: LibraryData) {
   assertValid(bakes.every(bake => ids.has(bake.recipeId) && bake.current < bake.steps.length), 'The backup has a bake without its recipe or step.')
   const jars = new Set(starters.map(starter => starter.id))
   assertValid(feedings.every(feeding => jars.has(feeding.starterId)), 'The backup has a feeding without its starter.')
+  assertValid(plans.every(plan => ids.has(plan.recipeId) && (!plan.starterId || jars.has(plan.starterId))), 'The backup has a plan without its recipe or starter.')
   assertValid(recipes.every(recipe => versions.get(recipe.currentVersionId)?.recipeId === recipe.id
     && versions.get(recipe.originalVersionId)?.recipeId === recipe.id
     && versions.get(recipe.originalVersionId)?.number === 1), 'The backup has a recipe with a missing version.')

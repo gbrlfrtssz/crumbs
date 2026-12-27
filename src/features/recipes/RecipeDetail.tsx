@@ -95,6 +95,7 @@ export function RecipeDetail({ id }: { id: string }) {
           {running ? <a className="btn main" href={`#bake-${running.id}`}>Continue baking</a> : <button className="btn main" disabled={busy || !history} onClick={startBake}>Start baking</button>}
           <a className="btn" href={`#edit-${id}`}><Icon name="edit" />Edit</a>
           <a className="btn" href={`#scale-${id}`}><Icon name="scale" />Scale</a>
+          <a className="btn" href={`#new-plan-${id}`}><Icon name="planner" />Plan</a>
           <button className="btn" data-fav aria-pressed={recipe.favourite} onClick={() => attempt(() => recipes.setFavourite(id, !recipe.favourite))}>
             <Icon name="star" />Favourite
           </button>

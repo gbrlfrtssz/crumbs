@@ -4,10 +4,11 @@ import type { ScaleState } from '../domain/scaling'
 import {
   newId, nowIso, type AuditEntry, type ImportSource, type Media, type Recipe, type RecipeDraft, type RecipeVersion, type Settings,
 } from '../models/recipe'
+import type { Plan } from '../models/plan'
 import type { Bake, Timer } from '../models/bake'
 import type { Feeding, Observation, Starter } from '../models/starter'
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 /** Amounts kept for the next bake. Temporary, so it lives with the drafts. */
 export interface SavedScale { id: `scale:${string}`; versionId: string; state: ScaleState }
@@ -26,12 +27,13 @@ export class CrumbsDatabase extends Dexie {
   observations!: EntityTable<Observation, 'id'>
   bakes!: EntityTable<Bake, 'id'>
   timers!: EntityTable<Timer, 'id'>
+  plans!: Table<Plan, string>
   drafts!: Table<RecipeDraft | ImportDraft | SavedScale, string>
   settings!: EntityTable<Settings, 'id'>
 
   constructor(name = 'crumbs') {
     super(name)
-    this.version(SCHEMA_VERSION).stores({
+    this.version(1).stores({
       recipes: 'id, updatedAt',
       recipeVersions: 'id, recipeId, &[recipeId+number]',
       media: 'id',
@@ -44,6 +46,14 @@ export class CrumbsDatabase extends Dexie {
       observations: 'id, subjectId, at',
       bakes: 'id, recipeId, startedAt',
       timers: 'id, bakeId',
+    })
+    // 0.6.0. New tables only: Dexie keeps every existing record as it is.
+    this.version(2).stores({
+      plans: 'id, recipeId, doughAt',
+      pantry: 'id, kind',
+      equipment: 'id, type',
+      notices: 'id',
+      sync: 'id',
     })
     // The rules that protect history live in the storage layer, not on a screen.
     const permanent: [Table, string][] = [

@@ -20,8 +20,8 @@ export function FeedForm({ id, correcting }: { id: string; correcting: string | 
 function Form({ file: { starter, feedings }, old }: { file: StarterFile; old: Feeding | null }) {
   const last = currentFeedings(feedings)[0]
   // Amounts asked for on the starter page win over the last feeding.
-  const wanted = Number(sessionStorage.getItem(`feed:${starter.id}`)) || 0
-  const start = old ?? (wanted ? feedFor(wanted, starter.ratio) : last ?? feedFor(100, starter.ratio))
+  const [asked] = useState(() => { try { return JSON.parse(sessionStorage.getItem(`feed:${starter.id}`) ?? 'null') as number | ReturnType<typeof feedFor> | null } catch { return null } })
+  const start = old ?? (typeof asked === 'number' && asked > 0 ? feedFor(asked, starter.ratio) : asked && typeof asked === 'object' ? asked : last ?? feedFor(100, starter.ratio))
   const [form, setForm] = useState({
     s: String(start.starterGrams), f: String(start.flourGrams), w: String(start.waterGrams), flour: old?.flour ?? last?.flour ?? starter.flour,
     temp: old ? String(old.tempC ?? '') : String(starter.roomC), height: String(old?.startHeightMm ?? ''), note: old?.note ?? '',

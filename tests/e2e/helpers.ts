@@ -26,3 +26,9 @@ Method
 2. Bulk ferment for 5 hours at 24°C.
 3. Shape the dough.
 4. Bake at 240°C for 40 to 50 minutes.`
+export async function addStarter(page: Page, name: string) {
+  await page.goto('./#new-starter')
+  await page.getByLabel('Name').fill(name)
+  await page.getByRole('button', { name: 'Save starter' }).click()
+  await expect(page.getByRole('heading', { name })).toBeVisible()
+}
