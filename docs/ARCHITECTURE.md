@@ -38,6 +38,14 @@ The peak is `base hours x feed size / temperature speed`. Base is 6 hours at 22Â
 
 Feedings and observations are append-only. A correction is a new feeding that points to the one it replaces.
 
+## Cooking Mode
+
+A bake copies the recipe content at the start, so later edits cannot change its history. Times come from the text of each step: ranges use the middle for the schedule and the shorter time for the timer.
+
+Estimates move only for steps where the dough is rising or resting, in this order: measured rise, then temperature, then "faster" or "slower". Each change is stored in the bake with its reason, and in the audit log as made by the system. `recipeMinutes` keeps what the recipe said.
+
+A timer stores the moment it ends. Web apps on iPhone cannot ring while closed or locked, so the screen says so and offers a calendar event.
+
 ## Offline and updates
 
 The service worker stores the whole app. A new release waits until the user taps Update. Drafts are written on every change, so the reload loses nothing.

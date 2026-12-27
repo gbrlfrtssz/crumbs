@@ -30,6 +30,6 @@ Technical values say whether they are measured, confirmed, estimated, suggested 
 | Import from text, PDF, photo and AI, with review | Done in 0.2.0. Links are planned for 0.2.1 |
 | Scaling, locks, hydration target, imperial display | Done in 0.3.0 |
 | Starters, fridge mode, peak estimate, calendar reminders | Done in 0.4.0 |
-| Cooking Mode | Phase 1, block 5 |
+| Cooking Mode, timers, timeline, simple result | Done in 0.5.0. Detailed ratings come with Baking History in Phase 2 |
 | Planner, assistant, ingredient database, equipment, baking history | Phase 2 |
 | Baking profile, analysis, cloud sync, smart notifications | Phase 3 |

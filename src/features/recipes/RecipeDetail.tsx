@@ -1,19 +1,22 @@
 import { Fragment, useRef, useState } from 'react'
 import { bakersPercent, summarise } from '../../domain/bakers'
 import { formatDate, formatMinutes } from '../../domain/format'
-import { scaleIngredients, writeYield } from '../../domain/scaling'
+import { scaledContent } from '../../domain/scaling'
 import { formatWeight } from '../../domain/units'
 import { preparePhoto } from '../../integrations/photo'
 import { IMPORT_ORIGINS } from '../../models/recipe'
-import { recipes } from '../../storage'
+import { bakes, recipes } from '../../storage'
 import { ask, attempt, notify } from '../../ui/feedback'
 import { go, useLive, useUnits } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
+import { formatWhen, useNow } from '../../ui/time'
 import { RecipeImage } from '../../ui/RecipeImage'
 
 export function RecipeDetail({ id }: { id: string }) {
   const found = useLive(() => recipes.get(id), [id])
   const units = useUnits()
+  const history = useLive(() => bakes.list(id), [id])
+  const now = useNow()
   const currentVersion = found?.version.id
   const scale = useLive(async () => currentVersion ? recipes.getScale(id, currentVersion) : null, [id, currentVersion])
   const [viewing, setViewing] = useState<string | null>(null)
@@ -29,13 +32,18 @@ export function RecipeDetail({ id }: { id: string }) {
   const version = versions.find(item => item.id === viewing) ?? found.version
   // Chosen amounts only show on the version they were made for.
   const active = version.id === found.version.id ? scale : null
-  const content = active
-    ? { ...version.content, ingredients: scaleIngredients(version.content, active), yieldText: writeYield(version.content.yieldText, active.pieces) }
-    : version.content
+  const content = active ? scaledContent(version.content, active) : version.content
   const dough = summarise(content.ingredients)
   const sweets = recipe.category === 'Sweets'
   const view = (versionId: string | null) => { setViewing(versionId); scrollTo(0, 0) }
 
+  const running = history?.find(bake => bake.status === 'active')
+  const startBake = async () => {
+    setBusy(true)
+    const bakeId = await attempt(() => bakes.start({ recipeId: id, versionId: version.id, category: recipe.category, content, scaled: Boolean(active), starterId: active?.starter?.id ?? null }))
+    setBusy(false)
+    if (bakeId) go(`bake-${bakeId}`)
+  }
   const remove = () => attempt(async () => {
     await recipes.setDeleted(id, true)
     go('recipes')
@@ -84,7 +92,8 @@ export function RecipeDetail({ id }: { id: string }) {
         {content.description && <p>{content.description}</p>}
         {recipe.tags.length > 0 && <div className="row">{recipe.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div>}
         <div className="row">
-          <a className="btn main" href={`#edit-${id}`}><Icon name="edit" />Edit</a>
+          {running ? <a className="btn main" href={`#bake-${running.id}`}>Continue baking</a> : <button className="btn main" disabled={busy || !history} onClick={startBake}>Start baking</button>}
+          <a className="btn" href={`#edit-${id}`}><Icon name="edit" />Edit</a>
           <a className="btn" href={`#scale-${id}`}><Icon name="scale" />Scale</a>
           <button className="btn" data-fav aria-pressed={recipe.favourite} onClick={() => attempt(() => recipes.setFavourite(id, !recipe.favourite))}>
             <Icon name="star" />Favourite
@@ -126,6 +135,10 @@ export function RecipeDetail({ id }: { id: string }) {
       </section>
       <section><h2>Method</h2><ol className="steps">{content.steps.map(step => <li key={step.id}>{step.text}</li>)}</ol></section>
     </div>
+    {history && history.length > 0 && <section className="panel" style={{ marginTop: 34 }}><h2>Bakes</h2><div className="vers">{history.slice(0, 20).map(bake => <div key={bake.id}>
+      <span><strong>{formatWhen(Date.parse(bake.startedAt), now)}</strong> <span className="tag">{bake.status === 'active' ? 'Baking now' : bake.status === 'stopped' ? 'Stopped' : bake.rating ? `${bake.rating} of 5` : 'Finished'}</span>
+        <br /><span className="small soft">{[`Version ${versions.find(item => item.id === bake.versionId)?.number ?? '?'}`, bake.scaled && bake.content.yieldText, bake.result.slice(0, 120)].filter(Boolean).join(', ')}</span></span>
+      <a className="btn" href={`#bake-${bake.id}`} aria-label={`Open bake of ${formatWhen(Date.parse(bake.startedAt), now)}`}>Open</a></div>)}</div></section>}
     <section className="panel" style={{ marginTop: 34 }}>
       <h2>Versions</h2>
       <p className="soft" style={{ marginTop: 6 }}>Every edit is saved as a new version. The original never changes.</p>

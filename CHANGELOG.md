@@ -2,6 +2,25 @@
 
 Crumbs uses [Semantic Versioning](https://semver.org). `VERSION` is the single source for the number.
 
+## [0.5.0] - 2026-12-27
+
+Phase 1, Block 5: Cooking Mode. This completes Phase 1.
+
+### Added
+
+- One step at a time, with large text, manual confirmation and a way back.
+- Timers read from the step, or typed. They keep the end time, show on every screen and ring while the app is open.
+- A timeline with real times for finished steps and estimates for the rest. Minutes can be changed.
+- Dough notes, rise and temperature. In rising steps they can move the estimate, always with the reason written down.
+- Progress is kept when leaving or closing the app. Bakes can be stopped and continued.
+- A result with stars, notes and a photo, all optional, and the bake history on each recipe and in Activity.
+- Each bake keeps its own copy of the recipe and amounts used.
+- The end of a step can go to the calendar, for waits with the app closed.
+
+### Changed
+
+- Backup files use format 4. Older files still restore.
+
 ## [0.4.0] - 2026-12-27
 
 Phase 1, Block 4: Starter Management.

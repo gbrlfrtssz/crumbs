@@ -9,15 +9,15 @@ Database `crumbs`, structure version 1. Validation lives in `src/models/recipe.t
 | `importSources` | `id`, `recipeId` | Source text word for word, origin, cup size, warnings | Never updated or deleted |
 | `starters` | `id`, `updatedAt` | Name, flour, ratio, room temperature, reminders, fridge and wake-up dates | Soft delete with `deletedAt` |
 | `feedings` | `id`, `starterId`, `at` | Weights, flour, temperature, starting height, what it replaces | Never updated or deleted |
-| `observations` | `id`, `subjectId`, `at` | Checks, peaks, falls and fridge moves | Never updated or deleted |
-| `media` | `id` | Photos as JPEG bytes, at most 1600 px | Removed only when no recipe and no recovery point uses them |
+| `observations` | `id`, `subjectId`, `at` | Checks, peaks, falls, fridge moves and dough notes from bakes | Never updated or deleted |
+| `bakes` | `id`, `recipeId`, `startedAt` | Copy of the recipe used, steps with real and estimated times, changes, rating, notes, photo | Edited only through the bake repository |
+| `timers` | `id`, `bakeId` | Label and end time, or time left while paused | Temporary. Not in backups |
+| `media` | `id` | Photos as JPEG bytes, at most 1600 px | Removed only when no recipe, bake or recovery point uses them |
 | `auditLog` | `id`, `at`, `entityId` | What changed, when, who and why | Only grows |
 | `drafts` | `id` | Unsaved form text, one per recipe plus `new`, `import` for an unfinished review, and `scale:<recipe id>` for amounts chosen for the next bake | Removed on save or discard. Not in backups |
 | `settings` | `id` | One record, `local`: device id, app version, units, last backup | Stays with the device |
 
 The title lives in the version, so a renamed recipe keeps its first name in the original.
-
-Declared and empty, for later blocks: `bakes`, `timers`. Backups start to include each one when its block is built.
 
 ## Ingredient
 
@@ -32,6 +32,7 @@ Declared and empty, for later blocks: `bakes`, `timers`. Backups start to includ
 | 1 | 0.1.0 | First format |
 | 2 | 0.2.0 | Import sources, parts, as-needed amounts, optional time |
 | 3 | 0.4.0 | Starters, feedings, observations |
+| 4 | 0.5.0 | Bakes |
 
 The structure version is still 1: the tables and indexes did not change, and records from 0.1.0 are valid as they are.
 

@@ -1,0 +1,40 @@
+import { z } from 'zod'
+import { CATEGORIES, contentSchema } from './recipe'
+
+const uuid = z.uuid()
+const date = z.iso.datetime()
+const minutes = z.number().min(0).max(100_000)
+
+export const bakeStepSchema = z.object({
+  id: uuid, text: z.string().max(4000),
+  /** Current estimate. Null when the recipe gives no time. */
+  minutes: minutes.nullable(),
+  /** What the recipe said at the start. Never changed. */
+  recipeMinutes: minutes.nullable(),
+  startedAt: date.nullable(), doneAt: date.nullable(),
+}).strict()
+
+export const bakeSchema = z.object({
+  id: uuid, ownerId: z.string().min(1).max(80), deviceId: uuid, revision: z.number().int().min(1), createdAt: date, updatedAt: date,
+  recipeId: uuid, versionId: uuid, category: z.enum(CATEGORIES),
+  /** The recipe with the amounts used, copied so later edits cannot change this record. */
+  content: contentSchema, scaled: z.boolean(), starterId: uuid.nullable(),
+  status: z.enum(['active', 'finished', 'stopped']), startedAt: date, finishedAt: date.nullable(),
+  current: z.number().int().min(0), steps: z.array(bakeStepSchema).min(1).max(100),
+  /** Every change to an estimate: what, when, why and who. */
+  changes: z.array(z.object({
+    at: date, stepId: uuid, from: minutes.nullable(), to: minutes.nullable(), reason: z.string().max(300), actor: z.enum(['user', 'system']),
+  }).strict()).max(2000),
+  rating: z.number().int().min(1).max(5).nullable(), result: z.string().max(4000), photoId: uuid.nullable(),
+}).strict()
+
+export type BakeStep = z.infer<typeof bakeStepSchema>
+export type Bake = z.infer<typeof bakeSchema>
+
+export interface Timer {
+  id: string; bakeId: string; stepId: string; label: string; minutes: number; createdAt: string
+  /** The moment it ends, not a countdown, so closing the app changes nothing. */
+  endsAt: number | null
+  /** Only while paused. */
+  leftMs: number | null
+}

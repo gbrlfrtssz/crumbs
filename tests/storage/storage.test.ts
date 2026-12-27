@@ -6,6 +6,7 @@ import { createBackup, inspectBackup, readLibrary, replaceLibrary } from '../../
 import { CrumbsDatabase } from '../../src/storage/database'
 import { RecipeRepository } from '../../src/storage/recipes'
 import { addPoint, cleanPhotos, KEEP_POINTS, RecoveryDatabase, restorePoint, startStorage } from '../../src/storage/recovery'
+import { BakeRepository } from '../../src/storage/bakes'
 import { StarterRepository } from '../../src/storage/starters'
 import { countryLoaf, meta } from '../fixtures'
 
@@ -177,6 +178,68 @@ describe('starters', () => {
     await jars.setDeleted(id, true)
     await restorePoint(db, recovery, (await recovery.points.toArray())[0]!.id)
     expect(await jars.list()).toHaveLength(1)
+  })
+})
+
+describe('bakes', () => {
+  const steps = ['Rest for 30 minutes.', 'Bulk ferment for 5 hours at 24°C.', 'Bake for 45 minutes.'].map(text => ({ id: newId(), text }))
+  async function begin() {
+    const id = await repo.create(countryLoaf({ steps }), meta), { version } = (await repo.get(id))!
+    const kitchen = new BakeRepository(db)
+    return { recipeId: id, kitchen, version, bakeId: await kitchen.start({ recipeId: id, versionId: version.id, category: 'Sourdough', content: version.content, scaled: false, starterId: null }) }
+  }
+  it('goes through every step, back and forth, and finishes', async () => {
+    const { kitchen, bakeId, version, recipeId } = await begin()
+    expect((await kitchen.get(bakeId))!.bake.steps.map(step => step.minutes)).toEqual([30, 300, 45])
+    await kitchen.completeStep(bakeId)
+    await kitchen.addTimer(bakeId, version.content.steps[1]!.id, 'x', 5)
+    await kitchen.previousStep(bakeId)
+    expect((await kitchen.get(bakeId))!.bake).toMatchObject({ current: 0, status: 'active' })
+    for (let step = 0; step < 3; step++) await kitchen.completeStep(bakeId)
+    const { bake, timers } = (await kitchen.get(bakeId))!
+    expect(bake).toMatchObject({ status: 'finished', current: 2 })
+    expect(bake.steps.every(step => step.startedAt && step.doneAt)).toBe(true)
+    expect(timers).toEqual([])
+    await repo.save(recipeId, countryLoaf({ title: 'Changed later' }), meta)
+    expect((await kitchen.get(bakeId))!.bake.content.title).toBe('Country loaf')
+  })
+  it('records why an estimate moved and never touches the recipe', async () => {
+    const { kitchen, bakeId, recipeId } = await begin(), before = JSON.stringify((await repo.get(recipeId))!.versions)
+    await kitchen.completeStep(bakeId)
+    expect(await kitchen.observe(bakeId, { risePercent: null, doughC: null, pace: null }, 'Dough still firm')).toBeNull()
+    expect(await kitchen.observe(bakeId, { risePercent: null, doughC: null, pace: 'faster' }, 'Fast')).toContain('faster')
+    const { bake, observations } = (await kitchen.get(bakeId))!
+    expect(bake.steps[1]).toMatchObject({ minutes: 240, recipeMinutes: 300 })
+    expect(bake.changes).toMatchObject([{ from: 300, to: 240, actor: 'system' }])
+    expect(observations).toHaveLength(2)
+    expect((await db.auditLog.toArray()).find(entry => entry.action === 'bake.estimateChanged')).toMatchObject({ actor: 'system', entityId: bakeId })
+    expect(JSON.stringify((await repo.get(recipeId))!.versions)).toBe(before)
+  })
+  it('travels in backups with its photo, and its timers do not', async () => {
+    const { kitchen, bakeId, version } = await begin(), picture = photo()
+    await kitchen.addTimer(bakeId, version.content.steps[0]!.id, 'x', 5)
+    await kitchen.setPhoto(bakeId, picture)
+    await cleanPhotos(db, recovery)
+    expect(await db.media.count()).toBe(1)
+    const file = await createBackup(db, '0.5.0'), checked = await inspectBackup(file), before = await readLibrary(db)
+    expect(checked.media).toHaveLength(1)
+    await kitchen.stop(bakeId)
+    await kitchen.addTimer(bakeId, version.content.steps[0]!.id, 'y', 5)
+    await replaceLibrary(db, checked.library, checked.media, 'test')
+    expect((await readLibrary(db)).bakes).toEqual(before.bakes)
+    expect(await db.timers.count()).toBe(0)
+    const old = JSON.parse(await file.text())
+    old.formatVersion = 3
+    delete old.data.bakes
+    expect((await inspectBackup(new Blob([JSON.stringify(old)]))).library.bakes).toEqual([])
+  })
+  it('accepts recovery points made before bakes existed', async () => {
+    const id = await repo.create(countryLoaf(), meta), old = await readLibrary(db) as Partial<Awaited<ReturnType<typeof readLibrary>>>
+    for (const table of ['bakes', 'starters', 'feedings', 'observations', 'importSources'] as const) delete old[table]
+    await recovery.points.add({ id: newId(), at: nowIso(), day: 'x', reason: 'daily', recipes: 1, library: old as Awaited<ReturnType<typeof readLibrary>> })
+    await cleanPhotos(db, recovery)
+    await restorePoint(db, recovery, (await recovery.points.toArray()).find(point => point.day === 'x')!.id)
+    expect(await repo.get(id)).not.toBeNull()
   })
 })
 

@@ -2,9 +2,9 @@
 
 | Suite | Command | Covers |
 | --- | --- | --- |
-| Unit | `npm test` | 21 kinds of ingredient line, whole recipes, warnings, scaling, starter estimates, calendar files, calculations checked by hand, 500 random doughs, typed numbers, filters, drafts |
+| Unit | `npm test` | 21 kinds of ingredient line, whole recipes, warnings, scaling, starter estimates, calendar files, times in steps, schedule, calculations checked by hand, 500 random doughs, typed numbers, filters, drafts |
 | Storage | `npm test` | Versions, failed saves, backup and damaged files, interrupted restores, recovery points, structure changes |
-| Browser | `npm run build && npm run test:e2e` | Seventeen full flows on phone, tablet and computer sizes, with offline use |
+| Browser | `npm run build && npm run test:e2e` | Twenty full flows on phone, tablet and computer sizes, with offline use |
 
 Set `CHROME_PATH` to use an installed Chrome. Set `WEBKIT=1` to add the Safari engine after `npx playwright install webkit`. GitHub runs both engines on every push to `main`. The offline flow is skipped on the Safari engine, because the test tool cannot do it there.
 
@@ -15,4 +15,5 @@ Set `CHROME_PATH` to use an installed Chrome. Set `WEBKIT=1` to add the Safari e
 3. Turn on Flight Mode, close the app fully and open it again. The recipe and photo should be there.
 4. In Settings, save a backup file to iCloud Drive.
 5. Delete the recipe, then restore the file.
-6. Add a recipe, Photo or screenshot: open Crumbs Reader, read a real photo, copy, return and paste.
+6. Start a bake, start a short timer and check that it rings. Add a step to the calendar and check the alarm.
+7. Add a recipe, Photo or screenshot: open Crumbs Reader, read a real photo, copy, return and paste.

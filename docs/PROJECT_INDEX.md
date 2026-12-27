@@ -1,6 +1,6 @@
 # Project index
 
-Version 0.4.0. Read this first in a new session, then the document for the area you will change.
+Version 0.5.0. Read this first in a new session, then the document for the area you will change.
 
 | Path | Holds |
 | --- | --- |
@@ -11,6 +11,10 @@ Version 0.4.0. Read this first in a new session, then the document for the area 
 | `src/domain/starters.ts` | Peak estimate, learning, fridge time, growth, mix calculator |
 | `src/storage/starters.ts` | The only way to read or write starters |
 | `src/integrations/calendar.ts` | Calendar files with an alarm |
+| `src/models/bake.ts` | Types and validation for bakes and timers |
+| `src/domain/cooking.ts` | Times read from steps, schedule, estimate changes, timers |
+| `src/storage/bakes.ts` | The only way to read or write bakes and timers |
+| `src/integrations/bell.ts` | Timer sound and keeping the screen on |
 | `src/domain/scaling.ts` | Scaling, locks, target hydration, rounding, notes |
 | `src/domain/units.ts` | Grams, ounces and pounds on screen |
 | `src/domain/importText.ts` | Reads recipe text in English and Portuguese, without AI |
@@ -23,7 +27,7 @@ Version 0.4.0. Read this first in a new session, then the document for the area 
 | `src/storage/backup.ts` | Backup file: create, check, restore |
 | `src/storage/recovery.ts` | Start-up, recovery points, photo clean-up |
 | `src/integrations/` | Photos, files, PDF text, device storage, address of Crumbs Reader |
-| `src/features/` | One folder per module: home, recipes, import, scaling, starters, planner, activity, settings |
+| `src/features/` | One folder per module: home, recipes, import, scaling, starters, cooking, planner, activity, settings |
 | `src/ui/` | Shared parts: icons, illustrations, messages, live queries |
 | `src/app/` | Start, routes, navigation, styles |
 | `reader/index.html` | Crumbs Reader. Runs as a private Claude artifact, not in the app. After a change, update the artifact too |

@@ -40,6 +40,8 @@ export const observationSchema = z.object({
   heightMm: z.number().positive().max(1000).nullable(), tempC: temperature.nullable(),
   bubbles: z.enum(BUBBLES).nullable(), consistency: z.enum(CONSISTENCIES).nullable(), aroma: z.enum(AROMAS).nullable(),
   note: z.string().max(1000),
+  // Only for dough seen during a bake.
+  stepId: uuid.optional(), risePercent: z.number().min(0).max(1000).optional(), pace: z.enum(['faster', 'slower']).optional(),
 }).strict()
 
 export type Starter = z.infer<typeof starterSchema>

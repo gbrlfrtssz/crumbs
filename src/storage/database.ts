@@ -4,6 +4,7 @@ import type { ScaleState } from '../domain/scaling'
 import {
   newId, nowIso, type AuditEntry, type ImportSource, type Media, type Recipe, type RecipeDraft, type RecipeVersion, type Settings,
 } from '../models/recipe'
+import type { Bake, Timer } from '../models/bake'
 import type { Feeding, Observation, Starter } from '../models/starter'
 
 export const SCHEMA_VERSION = 1
@@ -23,6 +24,8 @@ export class CrumbsDatabase extends Dexie {
   starters!: EntityTable<Starter, 'id'>
   feedings!: EntityTable<Feeding, 'id'>
   observations!: EntityTable<Observation, 'id'>
+  bakes!: EntityTable<Bake, 'id'>
+  timers!: EntityTable<Timer, 'id'>
   drafts!: Table<RecipeDraft | ImportDraft | SavedScale, string>
   settings!: EntityTable<Settings, 'id'>
 
@@ -39,7 +42,6 @@ export class CrumbsDatabase extends Dexie {
       starters: 'id, updatedAt',
       feedings: 'id, starterId, at',
       observations: 'id, subjectId, at',
-      // Reserved by the approved data model. Empty until their block is built.
       bakes: 'id, recipeId, startedAt',
       timers: 'id, bakeId',
     })

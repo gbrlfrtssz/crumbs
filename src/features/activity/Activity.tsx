@@ -1,5 +1,5 @@
 import { currentFeedings } from '../../domain/starters'
-import { recipes, starters } from '../../storage'
+import { bakes, recipes, starters } from '../../storage'
 import { useLive } from '../../ui/hooks'
 import { formatWhen, useNow } from '../../ui/time'
 
@@ -9,9 +9,11 @@ const EVENTS: Record<string, string> = { check: 'Checked', peak: 'Marked the pea
 export function Activity() {
   const now = useNow()
   const entries = useLive(async (): Promise<Entry[]> => {
-    const [library, jars] = await Promise.all([recipes.list(), starters.list()])
+    const [library, jars, baked] = await Promise.all([recipes.list(), starters.list(), bakes.list()])
     return [
       ...library.map(({ recipe, version }) => ({ id: recipe.id, at: recipe.createdAt, title: `Added ${version.content.title}`, text: 'Recipe', href: `recipe-${recipe.id}` })),
+      ...baked.map(bake => ({ id: bake.id, at: bake.finishedAt ?? bake.startedAt, title: `${{ active: 'Baking', finished: 'Baked', stopped: 'Stopped baking' }[bake.status]} ${bake.content.title}`,
+        text: [bake.rating && `${bake.rating} of 5`, bake.result.slice(0, 120)].filter(Boolean).join(', '), href: `bake-${bake.id}` })),
       ...jars.flatMap(({ starter, feedings, observations }) => [
         ...currentFeedings(feedings).map(feed => ({ id: feed.id, at: feed.at, title: `Fed ${starter.name}`, text: `${feed.starterGrams} g starter, ${feed.flourGrams} g flour, ${feed.waterGrams} g water`, href: `starter-${starter.id}` })),
         ...observations.map(item => ({ id: item.id, at: item.at, title: `${EVENTS[item.kind] ?? 'Checked'} ${starter.name}`, text: item.note, href: `starter-${starter.id}` })),

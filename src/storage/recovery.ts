@@ -2,7 +2,7 @@
 // They hold recipes, versions, starters and their records. Photos stay in the main database while a point still uses them.
 import Dexie, { type EntityTable } from 'dexie'
 import { newId, nowIso } from '../models/recipe'
-import { checkLibrary, LIBRARY_TABLES, librarySchema, readLibrary, replaceLibrary, type LibraryData } from './backup'
+import { checkLibrary, LIBRARY_TABLES, librarySchema, photosIn, readLibrary, replaceLibrary, type LibraryData } from './backup'
 import { defaultSettings, SCHEMA_VERSION, type CrumbsDatabase } from './database'
 
 export const KEEP_POINTS = 7
@@ -66,16 +66,17 @@ export async function restorePoint(db: CrumbsDatabase, recovery: RecoveryDatabas
   checkLibrary(library)
   await addPoint(recovery, await readLibrary(db), 'before-restore')
   const stored = new Set(await db.media.toCollection().primaryKeys())
-  const recipes = library.recipes.map(recipe => recipe.photoId && !stored.has(recipe.photoId) ? { ...recipe, photoId: null } : recipe)
-  await replaceLibrary(db, { ...library, recipes }, [], `Recovery point from ${point.at}`)
+  const present = <T extends { photoId: string | null }>(items: T[]) => items.map(item => item.photoId && !stored.has(item.photoId) ? { ...item, photoId: null } : item)
+  await replaceLibrary(db, { ...library, recipes: present(library.recipes), bakes: present(library.bakes) }, [], `Recovery point from ${point.at}`)
 }
 
 /** Removes photos that no recipe and no recovery point uses. */
 export async function cleanPhotos(db: CrumbsDatabase, recovery: RecoveryDatabase) {
   const points = await recovery.points.toArray()
-  const kept = points.flatMap(point => point.library.recipes.map(recipe => recipe.photoId))
-  await db.transaction('rw', [db.media, db.recipes], async () => {
-    const used = new Set([...kept, ...(await db.recipes.toArray()).map(recipe => recipe.photoId)])
+  // Points from older versions have no bakes.
+  const kept = points.flatMap(point => photosIn({ ...point.library, bakes: point.library.bakes ?? [] }))
+  await db.transaction('rw', [db.media, db.recipes, db.bakes], async () => {
+    const used = new Set<string | null>([...kept, ...(await db.recipes.toArray()).map(recipe => recipe.photoId), ...(await db.bakes.toArray()).map(bake => bake.photoId)])
     await db.media.bulkDelete((await db.media.toCollection().primaryKeys()).filter(id => !used.has(id)))
   })
 }

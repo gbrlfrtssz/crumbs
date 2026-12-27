@@ -1,8 +1,8 @@
 # Crumbs
 
-Your Personal Baking Companion. A recipe library with baker's maths that installs on your phone and works offline.
+Your Personal Baking Companion. Recipes, baker's maths, sourdough starters and guided bakes, in an app that installs on your phone and works offline.
 
-**Version 0.4.0.** Phase 1, Block 4: Starter Management.
+**Version 0.5.0.** Phase 1 complete: library, import, scaling, starters and Cooking Mode.
 
 Open it at https://gbrlfrtssz.github.io/crumbs/
 

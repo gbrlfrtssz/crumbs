@@ -2,11 +2,12 @@
 // byte encoding are adapted from Savora (MIT, see THIRD_PARTY_NOTICES.md).
 import { z } from 'zod'
 import { auditSchema, importSourceSchema, nowIso, recipeSchema, versionSchema, type Media } from '../models/recipe'
+import { bakeSchema } from '../models/bake'
 import { feedingSchema, observationSchema, starterSchema } from '../models/starter'
 import { audit, whileReplacing, type CrumbsDatabase } from './database'
 
-/** 1: v0.1.0. 2: import sources, parts, as-needed amounts. 3: starters, feedings, observations. */
-export const BACKUP_FORMAT = 3
+/** 1: v0.1.0. 2: import sources, parts, as-needed amounts. 3: starters, feedings, observations. 4: bakes. */
+export const BACKUP_FORMAT = 4
 export const BACKUP_LIMIT = 100 * 1024 * 1024
 const PHOTO_LIMIT = 5 * 1024 * 1024
 
@@ -26,9 +27,13 @@ export const librarySchema = z.object({
   starters: z.array(starterSchema).max(1000).default([]),
   feedings: z.array(feedingSchema).max(1_000_000).default([]),
   observations: z.array(observationSchema).max(1_000_000).default([]),
+  bakes: z.array(bakeSchema).max(100_000).default([]),
 }).strict()
 export type LibraryData = z.infer<typeof librarySchema>
-/** Every table that is history. Settings and drafts stay with the device. */
+/** Photos still in use by recipes and bakes. */
+export const photosIn = (library: LibraryData) =>
+  [...library.recipes, ...library.bakes].flatMap(item => item.photoId ?? [])
+/** Every table that is history. Settings, drafts and timers stay with the device. */
 export const LIBRARY_TABLES = Object.keys(librarySchema.shape) as (keyof LibraryData)[]
 const tablesOf = (db: CrumbsDatabase) => LIBRARY_TABLES.map(name => db.table(name))
 
@@ -44,13 +49,14 @@ const unique = (values: string[]) => new Set(values).size === values.length
 
 /** Every recipe must reach its own versions, or nothing is restored. */
 export function checkLibrary(library: LibraryData) {
-  const { recipes, recipeVersions, importSources, starters, feedings } = library
+  const { recipes, recipeVersions, importSources, starters, feedings, bakes } = library
   assertValid(LIBRARY_TABLES.every(name => unique(library[name].map(item => item.id))), 'The backup has the same record twice.')
   assertValid(unique(recipeVersions.map(v => `${v.recipeId}/${v.number}`)), 'The backup has the same version number twice.')
   const versions = new Map(recipeVersions.map(version => [version.id, version]))
   const ids = new Set(recipes.map(recipe => recipe.id))
   assertValid(recipeVersions.every(version => ids.has(version.recipeId)), 'The backup has a version without its recipe.')
   assertValid(importSources.every(source => ids.has(source.recipeId)), 'The backup has an import source without its recipe.')
+  assertValid(bakes.every(bake => ids.has(bake.recipeId) && bake.current < bake.steps.length), 'The backup has a bake without its recipe or step.')
   const jars = new Set(starters.map(starter => starter.id))
   assertValid(feedings.every(feeding => jars.has(feeding.starterId)), 'The backup has a feeding without its starter.')
   assertValid(recipes.every(recipe => versions.get(recipe.currentVersionId)?.recipeId === recipe.id
@@ -87,7 +93,7 @@ export function readLibrary(db: CrumbsDatabase): Promise<LibraryData> {
 export async function createBackup(db: CrumbsDatabase, appVersion: string): Promise<Blob> {
   const { library, photos } = await db.transaction('r', [...tablesOf(db), db.media], async () => {
     const library = await readLibrary(db)
-    const used = [...new Set(library.recipes.flatMap(recipe => recipe.photoId ?? []))]
+    const used = [...new Set(photosIn(library))]
     return { library, photos: (await db.media.bulkGet(used)).filter(photo => photo !== undefined) }
   })
   const file = fileSchema.parse({
@@ -117,15 +123,15 @@ export async function inspectBackup(file: Blob): Promise<CheckedBackup> {
   checkLibrary(library)
   const photos = new Set(media.map(photo => photo.id))
   assertValid(photos.size === media.length, 'The backup has the same photo twice.')
-  assertValid(library.recipes.every(recipe => !recipe.photoId || photos.has(recipe.photoId)), 'The backup is missing a photo.')
+  assertValid(photosIn(library).every(id => photos.has(id)), 'The backup is missing a photo.')
   return { exportedAt, appVersion, library, media: media.map(decode) }
 }
 
 /** Replaces the library in one transaction: either all of it changes or none of it does. */
 export function replaceLibrary(db: CrumbsDatabase, library: LibraryData, media: Media[], reason: string) {
   return whileReplacing(db, () =>
-    db.transaction('rw', [...tablesOf(db), db.media, db.drafts], async () => {
-      await Promise.all([...tablesOf(db), db.drafts].map(table => table.clear()))
+    db.transaction('rw', [...tablesOf(db), db.media, db.drafts, db.timers], async () => {
+      await Promise.all([...tablesOf(db), db.drafts, db.timers].map(table => table.clear()))
       for (const name of LIBRARY_TABLES) await db.table(name).bulkAdd(library[name])
       await db.media.bulkPut(media)
       await db.auditLog.add(audit('library.restored', 'library', reason))
