@@ -44,7 +44,7 @@ test('keeps two devices the same and asks when both changed one thing', async ({
     await side.page.getByLabel('Oven, °C (optional)').fill(oven)
     await side.page.getByLabel('What changed? (optional)').fill(`Oven ${oven}`)
     await side.page.getByRole('button', { name: 'Save new version' }).click()
-    await expect(side.page.getByText('Saved as version 2.', { exact: false })).toBeVisible()
+    await expect(side.page.locator('.toast'), side === phone ? 'phone' : 'computer').toContainText('Saved as version 2.')
     await side.page.goto('./#sync')
     await side.page.getByRole('button', { name: 'Sync now' }).click()
     if (side === phone) await expect(side.page.getByText('Synced.')).toBeVisible()
