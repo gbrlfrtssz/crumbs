@@ -59,7 +59,7 @@ dialog{border:0;border-radius:22px;background:var(--card);color:var(--ink);paddi
 @media(max-width:760px){.hero,.top,.two{grid-template-columns:minmax(0,1fr)}.hero .art{min-height:0;aspect-ratio:16/10;order:-1}}
 @media(max-width:599px){.ing{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;padding-bottom:12px;border-bottom:1px solid var(--line)}.ing input:first-child{grid-column:1/-1}.bar{bottom:calc(68px + env(safe-area-inset-bottom,0px))}}
 .skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;z-index:10}
-.file{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}.file:focus-visible+label{outline:3px solid var(--orange);outline-offset:2px}
+.file{position:absolute;pointer-events:none;clip-path:inset(50%);opacity:0;width:1px;height:1px;min-height:0;padding:0}.file:focus-visible+label{outline:3px solid var(--orange);outline-offset:2px}
 .notice{background:var(--sagebg);border-radius:16px;padding:14px 18px;margin-bottom:22px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .hyd{grid-column:1/-1;display:flex;align-items:center;gap:10px}.hyd input{width:100px}
 .toast[hidden]{display:none}
