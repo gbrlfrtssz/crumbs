@@ -35,6 +35,8 @@ test('registers flours and an oven, compares them and notes them in a bake', asy
   await page.getByText('What you used').click()
   await page.getByLabel('bread flour').selectOption({ label: 'Strong flour' })
   await page.getByLabel('Home oven').check()
+  // A reload in the same instant would cancel the write.
+  await page.waitForTimeout(400)
   await page.reload()
   await page.getByText('What you used').click()
   await expect(page.getByLabel('Home oven')).toBeChecked()

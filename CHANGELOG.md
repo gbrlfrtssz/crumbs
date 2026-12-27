@@ -2,6 +2,17 @@
 
 Crumbs uses [Semantic Versioning](https://semver.org). `VERSION` is the single source for the number.
 
+## [0.8.0] - 2026-12-27
+
+Phase 2: Kitchen Profile
+
+### Added
+
+- Ovens, scales, bannetons, mixers and other equipment.
+- The dial correction of an oven, from one thermometer reading.
+- Notes on each recipe for your kitchen: oven limits, fan, small weights and missing tools. The recipe never changes.
+- Each bake can note the equipment used.
+
 ## [0.7.0] - 2026-12-27
 
 Phase 2: Ingredient Database
