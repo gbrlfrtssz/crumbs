@@ -1,6 +1,6 @@
 # Database schema
 
-Database `crumbs`, structure version 1. Validation lives in `src/models/recipe.ts`.
+Database `crumbs`, structure version 2. Validation lives in `src/models/`.
 
 | Table | Key and indexes | Holds | Rule |
 | --- | --- | --- | --- |
@@ -12,6 +12,11 @@ Database `crumbs`, structure version 1. Validation lives in `src/models/recipe.t
 | `observations` | `id`, `subjectId`, `at` | Checks, peaks, falls, fridge moves and dough notes from bakes | Never updated or deleted |
 | `bakes` | `id`, `recipeId`, `startedAt` | Copy of the recipe used, steps with real and estimated times, changes, rating, notes, photo | Edited only through the bake repository |
 | `timers` | `id`, `bakeId` | Label and end time, or time left while paused | Temporary. Not in backups |
+| `plans` | `id`, `recipeId`, `doughAt` | Target time, starter, feed size, expected peak and its changes | Soft delete with `deletedAt` |
+| `pantry` | `id`, `kind` | Products and their technical fields | Soft delete with `deletedAt` |
+| `equipment` | `id`, `type` | Ovens, scales and other tools | Soft delete with `deletedAt` |
+| `notices` | `id` | Dismissed, snoozed and announced notices | Stays with the device |
+| `sync` | `id` | `config` with the repository and key, `base` with the last common copy | Stays with the device. Never exported |
 | `media` | `id` | Photos as JPEG bytes, at most 1600 px | Removed only when no recipe, bake or recovery point uses them |
 | `auditLog` | `id`, `at`, `entityId` | What changed, when, who and why | Only grows |
 | `drafts` | `id` | Unsaved form text, one per recipe plus `new`, `import` for an unfinished review, and `scale:<recipe id>` for amounts chosen for the next bake | Removed on save or discard. Not in backups |
@@ -25,6 +30,10 @@ The title lives in the version, so a renamed recipe keeps its first name in the 
 
 `totalMinutes` and `ovenC` on the version may be null, meaning not set.
 
+## Optional fields
+
+Added later, so older records do not have them: `experiment` and `basedOn` on versions; `used`, `equipment`, `review` and `morePhotos` on bakes; `askMode`, `learn` and `notices` in the settings.
+
 ## Backup formats
 
 | Format | From | Change |
@@ -33,12 +42,16 @@ The title lives in the version, so a renamed recipe keeps its first name in the 
 | 2 | 0.2.0 | Import sources, parts, as-needed amounts, optional time |
 | 3 | 0.4.0 | Starters, feedings, observations |
 | 4 | 0.5.0 | Bakes |
+| 5 | 0.6.0 | Plans |
+| 6 | 0.7.0 | Pantry and equipment |
+| 7 | 0.9.0 | Detailed results |
+| 8 | 0.11.0 | Experiments |
 
-The structure version is still 1: the tables and indexes did not change, and records from 0.1.0 are valid as they are.
+Structure version 2 came with 0.6.0 and only added tables. Records from 0.1.0 are valid as they are.
 
 ## Recovery
 
-Database `crumbs-recovery`, table `points`: date, reason, and a copy of `recipes`, every table that a backup holds, without photos. The last seven are kept.
+Database `crumbs-recovery`, table `points`: date, reason, and a copy of `recipes`, every table that a backup holds, without photos. The last seven are kept, with at most one a day from syncs.
 
 ## Changing the structure
 

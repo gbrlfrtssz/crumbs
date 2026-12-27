@@ -26,10 +26,19 @@ Technical values say whether they are measured, confirmed, estimated, suggested 
 | Requirement | Status |
 | --- | --- |
 | Recipe library, manual creation, organisation, images | Done in 0.1.0 |
-| Original recipe preserved, versions kept | Done in 0.1.0. Side-by-side comparison is Phase 3 |
-| Import from text, PDF, photo and AI, with review | Done in 0.2.0. Links are planned for 0.2.1 |
+| Original recipe preserved, versions kept | Done in 0.1.0. Side-by-side comparison in 0.11.0 |
+| Import from text, PDF, photo and AI, with review | Done in 0.2.0. Links need a server and are not built |
 | Scaling, locks, hydration target, imperial display | Done in 0.3.0 |
 | Starters, fridge mode, peak estimate, calendar reminders | Done in 0.4.0 |
-| Cooking Mode, timers, timeline, simple result | Done in 0.5.0. Detailed ratings come with Baking History in Phase 2 |
-| Planner, assistant, ingredient database, equipment, baking history | Phase 2 |
-| Baking profile, analysis, cloud sync, smart notifications | Phase 3 |
+| Cooking Mode, timers, timeline, simple result | Done in 0.5.0. Detailed ratings in 0.9.0 |
+| Detailed ratings and lessons, photos, comparison of bakes | Done in 0.9.0 |
+| Smart Planner | Done in 0.6.0 |
+| Ingredient database, comparison, swaps | Done in 0.7.0 |
+| Kitchen profile | Done in 0.8.0 |
+| Ask Crumbs, Expert and Child | Done in 0.10.0. Fixed rules in the app, free questions in Crumbs Reader |
+| Experiments, comparison and promotion of versions | Done in 0.11.0 |
+| Baking profile and analysis | Done in 0.12.0 |
+| Personalised learning | Done in 0.13.0 |
+| Notifications | Done in 0.14.0, only while the app is open |
+| Cloud sync | Done in 0.15.0, through the user's private GitHub repository |
+| Import from a link | Not built. A web page cannot read other sites, so it needs a small server |

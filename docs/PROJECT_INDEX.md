@@ -1,6 +1,6 @@
 # Project index
 
-Version 0.5.0. Read this first in a new session, then the document for the area you will change.
+Version 0.15.0. Read this first in a new session, then the document for the area you will change.
 
 | Path | Holds |
 | --- | --- |
@@ -14,6 +14,17 @@ Version 0.5.0. Read this first in a new session, then the document for the area 
 | `src/models/bake.ts` | Types and validation for bakes and timers |
 | `src/domain/cooking.ts` | Times read from steps, schedule, estimate changes, timers |
 | `src/storage/bakes.ts` | The only way to read or write bakes and timers |
+| `src/models/{shared,plan,kitchen}.ts` | Common record fields, plans, pantry and equipment |
+| `src/domain/planner.ts` | Works back from the dough to the starter feedings |
+| `src/domain/kitchen.ts` | Comparison, swaps and notes for this kitchen |
+| `src/domain/{history,versions}.ts` | Numbers of a bake, comparison of versions |
+| `src/domain/{analysis,ask}.ts` | Recipe checks and the rules of Ask Crumbs |
+| `src/domain/{profile,learning,certainty}.ts` | Patterns, learned times and how sure each statement is |
+| `src/domain/notices.ts` | What deserves attention now |
+| `src/domain/merge.ts` | Joins two copies of the library |
+| `src/storage/{records,plans,notices,insight,sync}.ts` | Shared rules for simple records, plan updates, notice states, bake facts, sync |
+| `src/integrations/{github,notify}.ts` | The shared copy on GitHub, system notifications |
+| `public/notify-sw.js` | Opens the right screen from a notification |
 | `src/integrations/bell.ts` | Timer sound and keeping the screen on |
 | `src/domain/scaling.ts` | Scaling, locks, target hydration, rounding, notes |
 | `src/domain/units.ts` | Grams, ounces and pounds on screen |
@@ -27,7 +38,7 @@ Version 0.5.0. Read this first in a new session, then the document for the area 
 | `src/storage/backup.ts` | Backup file: create, check, restore |
 | `src/storage/recovery.ts` | Start-up, recovery points, photo clean-up |
 | `src/integrations/` | Photos, files, PDF text, device storage, address of Crumbs Reader |
-| `src/features/` | One folder per module: home, recipes, import, scaling, starters, cooking, planner, activity, settings |
+| `src/features/` | One folder per module: home, recipes, import, scaling, starters, cooking, planner, kitchen, ask, notices, planner, activity, settings |
 | `src/ui/` | Shared parts: icons, illustrations, messages, live queries |
 | `src/app/` | Start, routes, navigation, styles |
 | `reader/index.html` | Crumbs Reader. Runs as a private Claude artifact, not in the app. After a change, update the artifact too |

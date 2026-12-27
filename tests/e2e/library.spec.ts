@@ -147,9 +147,9 @@ test('backs up a photo recipe to a file and restores it', async ({ page, isMobil
 
 test('fits every screen, with touch-sized controls', async ({ page }) => {
   await addLoaf(page, 'Averyveryverylongrecipenamewithoutanyspaces and more')
-  await expect(page.locator('nav a:visible')).toHaveCount(await page.evaluate(() => innerWidth) < 600 ? 5 : 6)
+  await expect(page.locator('nav a:visible')).toHaveCount(await page.evaluate(() => innerWidth) < 600 ? 5 : 7)
   const detail = page.url().split('#')[1]!
-  for (const route of ['home', 'recipes', 'starters', 'planner', 'activity', 'about', 'add-recipe', 'import-text', 'import-photo', 'import-pdf', 'import-ai', 'import-review', 'new-recipe', 'new-starter', detail, detail.replace('recipe', 'edit'), detail.replace('recipe', 'scale')]) {
+  for (const route of ['home', 'recipes', 'starters', 'planner', 'activity', 'about', 'add-recipe', 'import-text', 'import-photo', 'import-pdf', 'import-ai', 'import-review', 'new-recipe', 'new-starter', 'notices', 'sync', 'profile', 'ingredients', 'new-ingredient', 'kitchen', 'new-equipment', 'new-plan', detail, detail.replace('recipe', 'new-plan'), detail.replace('recipe', 'ask'), detail.replace('recipe', 'edit'), detail.replace('recipe', 'scale')]) {
     await page.goto(`./#${route}`)
     await expect(page.locator('main h1').first()).toBeVisible()
     const { wide, small } = await page.evaluate(() => ({

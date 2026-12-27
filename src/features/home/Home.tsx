@@ -1,6 +1,6 @@
 import { NoticeRow } from '../notices/Notices'
 import { useNotices } from '../notices/useNotices'
-import { bakes, db, plans, recipes } from '../../storage'
+import { bakes, db, plans, recipes, sync } from '../../storage'
 import { useLive } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { Illustration, RecipeImage } from '../../ui/RecipeImage'
@@ -13,6 +13,7 @@ export function Home() {
   const all = useLive(() => recipes.list(), [])
   const settings = useLive(async () => (await db.settings.get('local')) ?? null, [])
   const { shown } = useNotices()
+  const synced = useLive(async () => Boolean((await sync.config())?.lastAt), [])
   const running = useLive(async () => (await bakes.list()).filter(bake => bake.status === 'active'), [])
   const coming = useLive(async () => (await plans.list()).filter(plan => !plan.doneAt).sort((a, b) => a.doughAt.localeCompare(b.doughAt))[0] ?? null, [])
   const now = useNow()
@@ -26,7 +27,7 @@ export function Home() {
     {running?.map(bake => <div className="notice" key={bake.id}><span>Baking now: <strong>{bake.content.title}</strong>, step {bake.current + 1} of {bake.steps.length}</span><a className="btn main" href={`#bake-${bake.id}`}>Continue</a></div>)}
     {coming && Date.parse(coming.doughAt) > now - 12 * 3_600_000 && <div className="notice"><span>Next plan: <strong>{coming.title}</strong>, start the dough {formatWhen(Date.parse(coming.doughAt), now)}</span><a className="btn" href={`#plan-${coming.id}`}>Open plan</a></div>}
     {shown.length > 0 && <div style={{ display: 'grid', gap: 12, marginBottom: 22 }}>{shown.slice(0, 3).map(notice => <NoticeRow key={notice.id} notice={notice} />)}{shown.length > 3 && <a className="btn" href="#notices">See all {shown.length} notices</a>}</div>}
-    {remind && <div className="notice"><span>{last ? 'Your last backup file is over a week old.' : 'Your recipes only exist on this device. Save a backup file.'}</span>
+    {remind && <div className="notice"><span>{last ? 'Your last backup file is over a week old.' : synced ? 'No backup file yet. Sync copies mistakes too, so save one now and then.' : 'Your recipes only exist on this device. Save a backup file.'}</span>
       <a className="btn" href="#about">Back up</a></div>}
     <section className="hero">
       <div><h1>What are we baking?</h1>
