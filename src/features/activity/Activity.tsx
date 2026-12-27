@@ -28,7 +28,7 @@ export function Activity() {
   const kinds = { all: 'All', bake: 'Bakes', starter: 'Starters', recipe: 'Recipes' } as const
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const shown = entries.filter(entry => (tab === 'all' || entry.kind === tab) && words.every(word => `${entry.title} ${entry.text}`.toLowerCase().includes(word)))
-  return <><h1>Activity</h1>
+  return <><div className="row between"><h1>Activity</h1><a className="btn" href="#profile">Baking profile</a></div>
     {entries.length > 0 && <><div className="chips">{(Object.keys(kinds) as (keyof typeof kinds)[]).map(key => <button key={key} aria-pressed={tab === key} onClick={() => { setTab(key); setPicked([]) }}>{kinds[key]}</button>)}</div>
       <div style={{ marginTop: 14 }}><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Name or note" aria-label="Search activity" /></div></>}
     {tab === 'bake' && shown.length > 1 && <div className="row" style={{ marginTop: 14 }}><button className="btn" disabled={picked.length !== 2} onClick={() => go(`compare-${picked[0]}-${picked[1]}`)}>Compare two bakes</button><span className="small soft">{picked.length ? `${picked.length} chosen` : 'Tick two to compare them.'}</span></div>}

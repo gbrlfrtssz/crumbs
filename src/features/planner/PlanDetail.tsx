@@ -1,6 +1,8 @@
+import { stepMinutes } from '../../domain/cooking'
+import { learnStep } from '../../domain/learning'
 import { planStarter } from '../../domain/planner'
 import { addToCalendar } from '../../integrations/calendar'
-import { plans, recipes, starters } from '../../storage'
+import { bakes, db, plans, recipes, starters } from '../../storage'
 import { targetOf } from '../../storage/plans'
 import { ask, attempt, notify } from '../../ui/feedback'
 import { go, useLive, useUnits } from '../../ui/hooks'
@@ -15,6 +17,7 @@ export function PlanDetail({ id }: { id: string }) {
     const [recipe, file] = await Promise.all([recipes.get(plan.recipeId), plan.starterId ? starters.get(plan.starterId) : null])
     return { plan, recipe, file }
   }, [id])
+  const past = useLive(async () => (await db.settings.get('local'))?.learn === false ? [] : bakes.list(), [])
   const now = useNow(), units = useUnits()
   if (found === undefined) return <p className="soft" role="status">Loading…</p>
   const content = found?.recipe?.versions.find(version => version.id === found.plan.versionId)?.content
@@ -42,7 +45,7 @@ export function PlanDetail({ id }: { id: string }) {
       {result.built.readyAt > now && <button className="btn" onClick={() => move(result.built!.readyAt, 'Moved to the expected peak.')}>Move the dough there</button>}</div>}
     {result?.built && !result.built.enough && <div className="err" style={{ marginTop: 18 }}>The last feeding makes less starter than the recipe needs.</div>}
     <div className="two" style={{ marginTop: 22 }}>
-      <section><h2 style={{ marginBottom: 12 }}>Timeline</h2><Timeline plan={result} content={content} doughAt={doughAt} now={now} starterName={file?.starter.name ?? ''} units={units} action={calendar} /></section>
+      <section><h2 style={{ marginBottom: 12 }}>Timeline</h2><Timeline plan={result} content={content} doughAt={doughAt} now={now} starterName={file?.starter.name ?? ''} units={units} minutes={text => learnStep(text, plan.recipeId, past ?? [])?.minutes ?? stepMinutes(text)} action={calendar} /></section>
       <section className="box">
         <div className="row">{next && !plan.doneAt && <button className="btn main" onClick={() => { sessionStorage.setItem(`feed:${plan.starterId}`, JSON.stringify(next.amounts)); go(`feed-${plan.starterId}`) }}>Record the feeding</button>}
           <a className={next ? 'btn' : 'btn main'} href={`#recipe-${plan.recipeId}`}>Open recipe</a>

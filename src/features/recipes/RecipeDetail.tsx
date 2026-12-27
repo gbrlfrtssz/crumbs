@@ -1,13 +1,14 @@
 import { Fragment, useRef, useState } from 'react'
 import { bakersPercent, summarise } from '../../domain/bakers'
 import { formatDate, formatMinutes } from '../../domain/format'
+import { learnStep } from '../../domain/learning'
 import { nextTime } from '../../domain/history'
 import { kitchenNotes } from '../../domain/kitchen'
 import { scaledContent } from '../../domain/scaling'
 import { formatWeight } from '../../domain/units'
 import { preparePhoto } from '../../integrations/photo'
 import { IMPORT_ORIGINS } from '../../models/recipe'
-import { bakes, equipment, recipes } from '../../storage'
+import { bakes, db, equipment, recipes } from '../../storage'
 import { ask, attempt, notify } from '../../ui/feedback'
 import { Findings } from '../../ui/Findings'
 import { go, useLive, useUnits } from '../../ui/hooks'
@@ -19,6 +20,7 @@ export function RecipeDetail({ id }: { id: string }) {
   const found = useLive(() => recipes.get(id), [id])
   const units = useUnits()
   const history = useLive(() => bakes.list(id), [id])
+  const learning = useLive(async () => (await db.settings.get('local'))?.learn !== false, [])
   const tools = useLive(() => equipment.list(), [])
   const now = useNow()
   const currentVersion = found?.version.id
@@ -42,6 +44,7 @@ export function RecipeDetail({ id }: { id: string }) {
   const view = (versionId: string | null) => { setViewing(versionId); scrollTo(0, 0) }
 
   const notes = kitchenNotes(content, tools ?? [])
+  const learned = new Map(learning && history ? content.steps.flatMap(step => { const hit = learnStep(step.text, id, history); return hit ? [[step.id, hit] as const] : [] }) : [])
   const wish = nextTime(history ?? [])
   const running = history?.find(bake => bake.status === 'active')
   const startBake = async () => {
@@ -142,7 +145,7 @@ export function RecipeDetail({ id }: { id: string }) {
           {dough.approximate && ' Weights marked ~ were converted from cups, spoons or counts.'}
         </p>}
       </section>
-      <section><h2>Method</h2><ol className="steps">{content.steps.map(step => <li key={step.id}>{step.text}</li>)}</ol></section>
+      <section><h2>Method</h2><ol className="steps">{content.steps.map(step => <li key={step.id}>{step.text}{learned.get(step.id) && <><br /><span className="small soft">You usually take about {formatMinutes(learned.get(step.id)!.minutes)}, estimated.</span></>}</li>)}</ol></section>
     </div>
     {notes.length > 0 && <section style={{ marginTop: 34 }}><h2 style={{ marginBottom: 12 }}>In your kitchen</h2><Findings items={notes} /></section>}
     {history && history.length > 0 && <section className="panel" style={{ marginTop: 34 }}><h2>Bakes</h2><div className="vers">{history.slice(0, 20).map(bake => <div key={bake.id}>
@@ -150,16 +153,16 @@ export function RecipeDetail({ id }: { id: string }) {
         <br /><span className="small soft">{[`Version ${versions.find(item => item.id === bake.versionId)?.number ?? '?'}`, bake.scaled && bake.content.yieldText, bake.result.slice(0, 120)].filter(Boolean).join(', ')}</span></span>
       <a className="btn" href={`#bake-${bake.id}`} aria-label={`Open bake of ${formatWhen(Date.parse(bake.startedAt), now)}`}>Open</a></div>)}</div></section>}
     <section className="panel" style={{ marginTop: 34 }}>
-      <h2>Versions</h2>
-      <p className="soft" style={{ marginTop: 6 }}>Every edit is saved as a new version. The original never changes.</p>
+      <div className="row between"><h2>Versions</h2><span className="row"><a className="btn" href={`#try-${id}-${version.id}`}>Try a change</a>{versions.length > 1 && <a className="btn" href={`#versions-${id}`}>Compare</a>}</span></div>
+      <p className="soft" style={{ marginTop: 6 }}>Every edit is saved as a new version. The original never changes. An experiment only becomes current when you say so.</p>
       <div className="vers">{[...versions].reverse().map(item => <div key={item.id}>
-        <span><strong>{item.number === 1 ? 'Original' : `Version ${item.number}`}</strong>{item.id === recipe.currentVersionId && <> <span className="tag">Current</span></>}
+        <span><strong>{item.number === 1 ? 'Original' : `Version ${item.number}`}</strong>{item.id === recipe.currentVersionId ? <> <span className="tag">Current</span></> : item.experiment && <> <span className="pill about">Experiment</span></>}
           <br /><span className="small soft">{formatDate(item.createdAt)}{item.number > 1 && item.note && `, ${item.note}`}</span></span>
         <span className="row">
           {item.id === version.id ? <span className="small soft">Viewing</span>
             : <button className="btn" aria-label={`View version ${item.number}`} onClick={() => view(item.id)}>View</button>}
-          {item.id !== recipe.currentVersionId && <button className="btn" aria-label={`Make version ${item.number} current`}
-            onClick={() => makeCurrent(item.id, item.number)}>Make current</button>}
+          {item.id !== recipe.currentVersionId && <button className="btn" aria-label={`${item.experiment ? 'Promote' : 'Make'} version ${item.number}${item.experiment ? ' to current' : ' current'}`}
+            onClick={() => makeCurrent(item.id, item.number)}>{item.experiment ? 'Promote' : 'Make current'}</button>}
         </span>
       </div>)}</div>
     </section>

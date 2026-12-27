@@ -7,6 +7,9 @@ import { CrumbsDatabase } from '../../src/storage/database'
 import { RecipeRepository } from '../../src/storage/recipes'
 import { addPoint, cleanPhotos, KEEP_POINTS, RecoveryDatabase, restorePoint, startStorage } from '../../src/storage/recovery'
 import { BakeRepository } from '../../src/storage/bakes'
+import { equipmentSchema, pantrySchema } from '../../src/models/kitchen'
+import { PlanRepository } from '../../src/storage/plans'
+import { RecordRepository } from '../../src/storage/records'
 import { StarterRepository } from '../../src/storage/starters'
 import { countryLoaf, meta } from '../fixtures'
 
@@ -290,5 +293,52 @@ describe('recovery points', () => {
     await recovery.points.clear()
     await cleanPhotos(db, recovery)
     expect(await db.media.count()).toBe(0)
+  })
+})
+
+describe('intelligence phases', () => {
+  it('keeps an experiment beside the current version until it is promoted', async () => {
+    const content = countryLoaf(), id = await repo.create(content, meta), first = (await repo.get(id))!.version.id
+    await expect(repo.saveExperiment(id, first, content, '')).rejects.toThrow(/at least one difference/)
+    expect(await repo.saveExperiment(id, first, { ...content, ovenC: 250 }, 'Hotter')).toBe(2)
+    let found = (await repo.get(id))!
+    expect(found.recipe.currentVersionId).toBe(first)
+    expect(found.versions[1]).toMatchObject({ experiment: true, basedOn: first, number: 2 })
+    await repo.setCurrent(id, found.versions[1]!.id)
+    found = (await repo.get(id))!
+    expect(found.version.content.ovenC).toBe(250); expect(found.versions).toHaveLength(2)
+    expect((await db.auditLog.toArray()).map(entry => entry.reason)).toContain('Experiment 2 promoted by the user')
+  })
+  it('starts a bake with learned times, writes down why, and respects the switch', async () => {
+    const steps = [{ id: newId(), text: 'Bulk ferment for 4 hours.' }], content = countryLoaf({ steps }), id = await repo.create(content, meta), versionId = (await repo.get(id))!.version.id
+    const bakes = new BakeRepository(db), start = () => bakes.start({ recipeId: id, versionId, category: 'Sourdough', content, scaled: false, starterId: null })
+    for (let turn = 0; turn < 3; turn++) {
+      const bake = (await bakes.get(await start()))!.bake, began = Date.parse(bake.startedAt)
+      expect(bake.steps[0]!.minutes).toBe(240)
+      await db.bakes.put({ ...bake, status: 'finished', finishedAt: new Date(began + 18_000_000).toISOString(), steps: [{ ...bake.steps[0]!, doneAt: new Date(began + 18_000_000).toISOString() }] })
+    }
+    const next = (await bakes.get(await start()))!.bake
+    expect(next.steps[0]).toMatchObject({ minutes: 300, recipeMinutes: 240 })
+    expect(next.changes[0]).toMatchObject({ actor: 'system', from: 240, to: 300 })
+    expect((await db.auditLog.toArray()).filter(entry => entry.action === 'bake.estimateLearned')).toHaveLength(1)
+    await db.settings.update('local', { learn: false })
+    expect((await bakes.get(await start()))!.bake.steps[0]!.minutes).toBe(240)
+  })
+  it('backs up and restores plans, pantry, equipment and detailed results', async () => {
+    const pantry = new RecordRepository(db, db.pantry, pantrySchema, 'ingredient'), tools = new RecordRepository(db, db.equipment, equipmentSchema, 'equipment'), plans = new PlanRepository(db), bakes = new BakeRepository(db)
+    const content = countryLoaf(), id = await repo.create(content, meta), versionId = (await repo.get(id))!.version.id
+    const flour = await pantry.create({ kind: 'flour', name: 'Strong', brand: '', product: '', notes: '', protein: 13, flourType: 'Bread', milling: null, absorption: null, yeastType: null, fatPercent: null })
+    const oven = await tools.create({ type: 'oven', name: 'Oven', notes: '', maxC: 250, offsetC: null, precisionG: null, capacityG: null })
+    await plans.create({ recipeId: id, versionId, title: 'Loaf', starterId: null, doughAt: nowIso(), needGrams: 0, extraGrams: 0, starterHydration: 100, roomC: 22, parts: 1, expectedAt: null, changes: [], doneAt: null })
+    const bake = await bakes.start({ recipeId: id, versionId, category: 'Sourdough', content, scaled: false, starterId: null })
+    await bakes.setUsed(bake, content.ingredients[0]!.id, flour); await bakes.setEquipment(bake, oven, true)
+    await bakes.setPhoto(bake, photo()); await bakes.addPhoto(bake, photo())
+    const before = await snapshot(), file = await createBackup(db, '0.12.0'), checked = await inspectBackup(file)
+    expect(checked.media).toHaveLength(2)
+    await cleanPhotos(db, recovery)
+    expect(await db.media.count()).toBe(2)
+    await replaceLibrary(db, checked.library, checked.media, 'test')
+    await db.auditLog.filter(entry => entry.action === 'library.restored').delete()
+    expect(await snapshot()).toBe(before)
   })
 })

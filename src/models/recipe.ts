@@ -64,6 +64,8 @@ export const recipeSchema = z.object({
 export const versionSchema = z.object({
   id: uuid, recipeId: uuid, ownerId: z.string().min(1).max(80), deviceId: uuid,
   number: z.number().int().min(1), createdAt: date, note: z.string().max(120), content: contentSchema,
+  /** Tried beside the current version. It only becomes current when the user says so (0.11.0). */
+  experiment: z.boolean().optional(), basedOn: uuid.optional(),
 }).strict()
 
 export const auditSchema = z.object({
@@ -109,6 +111,8 @@ export interface RecipeDraft {
   title: string; description: string; category: Category; tags: string; difficulty: Difficulty
   hours: string; minutes: string; oven: string; yieldText: string; note: string
   ingredients: DraftIngredient[]; steps: { id: string; text: string }[]
+  /** Only for an experiment: the version it starts from. */
+  basedOn?: string
 }
 
 export interface Settings {
@@ -116,6 +120,8 @@ export interface Settings {
   sidebarCollapsed: boolean; lastBackupAt: string | null; createdAt: string
   /** How Ask Crumbs explains things. Expert when missing. */
   askMode?: 'expert' | 'child'
+  /** Use past bakes to estimate step times. On when missing. */
+  learn?: boolean
 }
 
 export const newId = () => crypto.randomUUID()

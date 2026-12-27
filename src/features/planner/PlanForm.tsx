@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { stepMinutes } from '../../domain/cooking'
 import { parseNumber } from '../../domain/format'
 import { bestParts, isNight, partsOptions, planStarter, starterNeed } from '../../domain/planner'
+import { learnStep } from '../../domain/learning'
 import { scaledContent } from '../../domain/scaling'
-import { plans, recipes, starters } from '../../storage'
+import { bakes, db, plans, recipes, starters } from '../../storage'
 import { attempt, notify } from '../../ui/feedback'
 import { go, useLive, useUnits } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
@@ -24,6 +26,7 @@ export function PlanForm({ recipeId }: { recipeId: string | null }) {
   const item = library?.find(entry => entry.recipe.id === chosen)
   const versionId = item?.version.id
   const scale = useLive(async () => chosen && versionId ? recipes.getScale(chosen, versionId) : null, [chosen, versionId])
+  const past = useLive(async () => (await db.settings.get('local'))?.learn === false ? [] : bakes.list(), [])
   const units = useUnits(), now = useNow()
   if (!library || !jars) return <p className="soft" role="status">Loading…</p>
 
@@ -74,7 +77,7 @@ export function PlanForm({ recipeId }: { recipeId: string | null }) {
           {result?.late && <div className="err" role="alert" style={{ marginTop: 16 }}><p>There is not enough time for the feedings. The earliest start is about <strong>{formatWhen(result.earliest, now)}</strong>.</p>
             <button className="btn" style={{ marginTop: 10 }} onClick={() => { setWhen(toLocalInput(Math.ceil((result.earliest + 600_000) / 900_000) * 900_000)); setParts(used) }}>Use that time</button></div>}
           <h2 style={{ marginTop: 24 }}>Timeline</h2>
-          <Timeline plan={result} content={content!} doughAt={doughAt} now={now} starterName={file?.starter.name ?? ''} units={units} />
+          <Timeline plan={result} content={content!} doughAt={doughAt} now={now} starterName={file?.starter.name ?? ''} units={units} minutes={text => learnStep(text, chosen, past ?? [])?.minutes ?? stepMinutes(text)} />
           {result && result.notes.length > 0 && <div className="panel warns" style={{ marginTop: 18 }}>{result.notes.map(note => <div key={note} className="small">{note}</div>)}</div>}
           {result?.feeds.some(feed => isNight(feed.at)) && <p className="small soft" style={{ marginTop: 12 }}>One feeding falls at night. Try another feed size or start time.</p>}
           <div className="bar row" style={{ marginTop: 18 }}><button className="btn main" disabled={busy || result?.late} onClick={save}>Save plan</button></div></>}

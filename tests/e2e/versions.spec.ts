@@ -1,0 +1,35 @@
+import { expect, test } from '@playwright/test'
+import { importRecipe, LOAF, watch } from './helpers'
+
+let done: () => void
+test.beforeEach(({ page }) => { done = watch(page) })
+test.afterEach(() => done())
+
+test('tries a change beside the recipe, compares it and promotes it only when asked', async ({ page }) => {
+  await importRecipe(page, LOAF)
+  const recipe = page.url()
+  await page.getByRole('link', { name: 'Try a change' }).click()
+  await page.getByLabel('Grams for ingredient 2').fill('380')
+  await page.goto('./#home')
+  await page.goto(recipe)
+  await page.getByRole('link', { name: 'Try a change' }).click()
+  await expect(page.getByLabel('Grams for ingredient 2')).toHaveValue('380')
+  await page.getByLabel('What changed? (optional)').fill('Wetter')
+  await page.getByRole('button', { name: 'Save experiment' }).click()
+  await expect(page.getByText('Saved as experiment, version 2.', { exact: false })).toBeVisible()
+  await expect(page.getByRole('cell', { name: '350 g', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Compare' }).click()
+  await expect(page.getByRole('row', { name: /water 350 g 380 g/i })).toHaveClass('diff')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  await page.goto(recipe)
+  await page.getByRole('button', { name: 'Promote version 2 to current' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Make current' }).click()
+  await expect(page.getByRole('cell', { name: '380 g', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Make version 1 current' })).toBeVisible()
+  await page.goto('./#profile')
+  await expect(page.getByText('No finished bakes yet')).toBeVisible()
+  await page.getByLabel('Use my bakes to estimate times').uncheck()
+  await page.waitForTimeout(300)
+  await page.reload()
+  await expect(page.getByLabel('Use my bakes to estimate times')).not.toBeChecked()
+})

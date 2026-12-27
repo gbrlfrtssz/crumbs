@@ -15,25 +15,28 @@ import { TimeFields } from '../../ui/TimeFields'
 
 type TextField = 'title' | 'description' | 'tags' | 'oven' | 'yieldText' | 'note'
 
-export function RecipeEditor({ id }: { id: string | null }) {
-  const [loaded, setLoaded] = useState<{ draft: RecipeDraft; item: LibraryItem | null; resumed: boolean } | null | undefined>()
+export function RecipeEditor({ id, basedOn = null }: { id: string | null; basedOn?: string | null }) {
+  const [loaded, setLoaded] = useState<{ draft: RecipeDraft; item: LibraryItem | null; resumed: boolean; experiment: number | null } | null | undefined>()
   useEffect(() => {
     let active = true
     void attempt(async () => {
-      const item = id ? await recipes.get(id) : null
-      const saved = await recipes.getDraft(id ?? NEW_DRAFT_ID)
+      const found = id ? await recipes.get(id) : null
+      const saved = await recipes.getDraft(basedOn ? `try:${id}` : id ?? NEW_DRAFT_ID)
+      // An unfinished experiment keeps the version it started from.
+      const base = basedOn ? found?.versions.find(version => version.id === (saved?.basedOn ?? basedOn)) : undefined
+      const item = found && base ? { ...found, version: base } : basedOn ? null : found
       if (!active) return
       if (id && (!item || item.recipe.deletedAt)) setLoaded(null)
-      else setLoaded({ item, draft: saved ?? (item ? draftFrom(item) : blankDraft()), resumed: Boolean(saved) })
+      else setLoaded({ item, draft: saved ?? (item ? { ...draftFrom(item), ...(base ? { id: `try:${id}`, basedOn: base.id } : {}) } : blankDraft()), resumed: Boolean(saved), experiment: base?.number ?? null })
     })
     return () => { active = false }
-  }, [id])
+  }, [id, basedOn])
   if (loaded === undefined) return <p className="soft" role="status">Loading…</p>
   if (!loaded) return <div className="empty"><h1>Recipe not found</h1><a className="btn" href="#recipes">Go to recipes</a></div>
   return <EditorForm {...loaded} />
 }
 
-function EditorForm({ draft: start, item, resumed }: { draft: RecipeDraft; item: LibraryItem | null; resumed: boolean }) {
+function EditorForm({ draft: start, item, resumed, experiment }: { draft: RecipeDraft; item: LibraryItem | null; resumed: boolean; experiment: number | null }) {
   const [draft, setDraft] = useState(start)
   const [errors, setErrors] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
@@ -91,6 +94,11 @@ function EditorForm({ draft: start, item, resumed }: { draft: RecipeDraft; item:
         notify('Recipe saved.')
         return id
       }
+      if (experiment !== null) {
+        const number = await recipes.saveExperiment(item.recipe.id, draft.basedOn!, result.content, result.note)
+        notify(`Saved as experiment, version ${number}. The current version did not change.`)
+        return item.recipe.id
+      }
       const { newVersion } = await recipes.save(item.recipe.id, result.content, result.meta, result.note)
       notify(newVersion ? `Saved as version ${newVersion}. Earlier versions kept.` : 'Saved. The recipe itself did not change.')
       return item.recipe.id
@@ -105,10 +113,10 @@ function EditorForm({ draft: start, item, resumed }: { draft: RecipeDraft; item:
 
   return <>
     <a className="btn" href={`#${back}`}><Icon name="back" />Back</a>
-    <h1 style={{ margin: '16px 0 8px' }}>{item ? 'Edit recipe' : 'New recipe'}</h1>
+    <h1 style={{ margin: '16px 0 8px' }}>{experiment !== null ? 'Try a change' : item ? 'Edit recipe' : 'New recipe'}</h1>
     <p className="soft" style={{ marginBottom: 24 }}>
       {resumed ? 'Continuing your unsaved draft. ' : ''}
-      {item ? 'Changes are saved as a new version. Earlier versions stay as they are.' : 'Weights are in grams. Your draft is kept if you leave this screen.'}
+      {experiment !== null ? `Starts from version ${experiment}. It is saved beside the current version, which stays as it is.` : item ? 'Changes are saved as a new version. Earlier versions stay as they are.' : 'Weights are in grams. Your draft is kept if you leave this screen.'}
     </p>
     <form onSubmit={submit} noValidate>
       {errors.length > 0 && <div className="err" role="alert" tabIndex={-1} ref={errorBox}>
@@ -117,12 +125,12 @@ function EditorForm({ draft: start, item, resumed }: { draft: RecipeDraft; item:
         {text('title', 'Recipe name', { maxLength: 120 })}
         <label>Short description<textarea value={draft.description} maxLength={300} onChange={event => update({ description: event.target.value })} /></label>
         <div className="cols">
-          <label>Category<select value={draft.category} onChange={event => update({ category: event.target.value as RecipeDraft['category'] })}>
+          <label>Category<select disabled={experiment !== null} value={draft.category} onChange={event => update({ category: event.target.value as RecipeDraft['category'] })}>
             {CATEGORIES.map(value => <option key={value}>{value}</option>)}</select></label>
           <label>Difficulty<select value={draft.difficulty} onChange={event => update({ difficulty: event.target.value as RecipeDraft['difficulty'] })}>
             {DIFFICULTIES.map(value => <option key={value}>{value}</option>)}</select></label>
           {text('yieldText', 'Makes', { placeholder: '1 loaf', maxLength: 60 })}
-          {text('tags', 'Tags, separated by commas')}
+          {experiment === null && text('tags', 'Tags, separated by commas')}
         </div>
         <div className="cols">{text('oven', 'Oven, °C (optional)', { inputMode: 'numeric' })}</div>
           <TimeFields hours={draft.hours} minutes={draft.minutes} onChange={update} />
@@ -162,7 +170,7 @@ function EditorForm({ draft: start, item, resumed }: { draft: RecipeDraft; item:
       </fieldset>
       {item && text('note', 'What changed? (optional)', { maxLength: 120 })}
       <div className="bar row">
-        <button className="btn main" disabled={saving}>{saving ? 'Saving…' : item ? 'Save new version' : 'Save recipe'}</button>
+        <button className="btn main" disabled={saving}>{saving ? 'Saving…' : experiment !== null ? 'Save experiment' : item ? 'Save new version' : 'Save recipe'}</button>
         <button type="button" className="btn" onClick={discard}>Discard</button>
       </div>
     </form>

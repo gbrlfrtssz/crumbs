@@ -2,6 +2,17 @@
 
 Crumbs uses [Semantic Versioning](https://semver.org). `VERSION` is the single source for the number.
 
+## [0.11.0] - 2026-12-27
+
+Phase 3: Recipe Versioning
+
+### Added
+
+- Experiments: try a change beside the current version. It is promoted only when you say so.
+- Side-by-side comparison of ingredients, method, technical summary and results.
+- Any version can still be made current again, and the original never changes.
+- Backup format 8.
+
 ## [0.10.0] - 2026-12-27
 
 Phase 2: Ask Crumbs

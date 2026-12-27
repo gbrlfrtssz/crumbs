@@ -76,11 +76,27 @@ export class RecipeRepository {
     })
   }
 
+  /** A copy to try something. The current version stays current. */
+  async saveExperiment(id: string, basedOn: string, content: RecipeContent, note: string): Promise<number> {
+    const { recipes, recipeVersions, auditLog, drafts, settings } = this.db
+    return this.db.transaction('rw', [recipes, recipeVersions, auditLog, drafts, settings], async () => {
+      const { deviceId } = await requireSettings(this.db), found = await this.get(id), base = found?.versions.find(version => version.id === basedOn)
+      if (!found || !base) throw new Error('The version this experiment starts from no longer exists.')
+      if (sameContent(content, base.content)) throw new Error('Nothing changed yet. An experiment needs at least one difference.')
+      const number = Math.max(...found.versions.map(version => version.number)) + 1
+      await recipeVersions.add(versionSchema.parse({ id: newId(), recipeId: id, ownerId: OWNER, deviceId, number, createdAt: nowIso(), note, content: contentSchema.parse(content), experiment: true, basedOn }))
+      await this.change(found.recipe, {}, deviceId)
+      await auditLog.add(audit('recipe.experimentSaved', id, note || `Version ${number}, from version ${base.number}`))
+      await drafts.delete(`try:${id}`)
+      return number
+    })
+  }
+
   setCurrent(id: string, versionId: string) {
     return this.patch(id, 'recipe.currentChanged', async () => {
       const version = await this.db.recipeVersions.get(versionId)
       if (version?.recipeId !== id) throw new Error('That version belongs to another recipe.')
-      return { change: { currentVersionId: versionId }, reason: `Version ${version.number} chosen by the user` }
+      return { change: { currentVersionId: versionId }, reason: version.experiment ? `Experiment ${version.number} promoted by the user` : `Version ${version.number} chosen by the user` }
     })
   }
 

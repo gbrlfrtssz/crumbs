@@ -1,3 +1,4 @@
+import { learnStep } from '../domain/learning'
 import { adjustStep, stepMinutes, type DoughSigns } from '../domain/cooking'
 import { bakeSchema, MORE_PHOTOS, type Bake, type Timer } from '../models/bake'
 import { contentSchema, newId, nowIso, type Category, type Media, type RecipeContent } from '../models/recipe'
@@ -23,16 +24,18 @@ export class BakeRepository {
 
   start({ content, ...from }: StartBake): Promise<string> {
     return this.write(async deviceId => {
-      const at = nowIso(), id = newId()
+      const at = nowIso(), id = newId(), past = (await this.db.settings.get('local'))?.learn === false ? [] : await this.db.bakes.toArray()
+      const learned = new Map(content.steps.flatMap(step => { const found = learnStep(step.text, from.recipeId, past); return found ? [[step.id, found] as const] : [] }))
       await this.db.bakes.add(bakeSchema.parse({
         ...from, id, ownerId: OWNER, deviceId, revision: 1, createdAt: at, updatedAt: at, content: contentSchema.parse(content),
-        status: 'active', startedAt: at, finishedAt: null, current: 0, changes: [], rating: null, result: '', photoId: null,
+        status: 'active', startedAt: at, finishedAt: null, current: 0, changes: content.steps.flatMap(step => { const found = learned.get(step.id); return found ? [{ at, stepId: step.id, from: stepMinutes(step.text), to: found.minutes, reason: found.reason, actor: 'system' as const }] : [] }), rating: null, result: '', photoId: null,
         steps: content.steps.map((step, index) => {
           const minutes = stepMinutes(step.text)
-          return { id: step.id, text: step.text, minutes, recipeMinutes: minutes, startedAt: index === 0 ? at : null, doneAt: null }
+          return { id: step.id, text: step.text, minutes: learned.get(step.id)?.minutes ?? minutes, recipeMinutes: minutes, startedAt: index === 0 ? at : null, doneAt: null }
         }),
       }))
       await this.db.auditLog.add(audit('bake.started', id, content.title))
+      for (const [index, step] of content.steps.entries()) { const found = learned.get(step.id); if (found) await this.db.auditLog.add(audit('bake.estimateLearned', id, `Step ${index + 1}: ${stepMinutes(step.text) ?? 'no time'} to ${found.minutes} min. ${found.reason}`.slice(0, 300), 'system')) }
       return id
     })
   }
