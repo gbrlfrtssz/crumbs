@@ -2,6 +2,17 @@
 
 Crumbs uses [Semantic Versioning](https://semver.org). `VERSION` is the single source for the number.
 
+## [0.10.0] - 2026-12-27
+
+Phase 2: Ask Crumbs
+
+### Added
+
+- Ask Crumbs on each recipe and bake. It answers offline from the recipe, the starter, the kitchen and past bakes, and says how sure it is and where the answer comes from.
+- Expert and Child modes. The recipe stays the same in both.
+- Questions without a rule are never guessed. Their context can be copied, and read first, for Claude in Crumbs Reader, which has a new Ask tab.
+- A technical check of each recipe: salt, water, leavening, oven and ingredients missing from the method.
+
 ## [0.9.0] - 2026-12-27
 
 Phase 2: Baking History
