@@ -70,7 +70,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:12px 0 0}dt{c
 .box{display:grid;gap:16px;max-width:760px}.box textarea{min-height:270px;line-height:1.5}
 .review{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr);gap:28px;align-items:start;margin-top:22px}
 .src{position:sticky;top:20px;max-height:calc(100dvh - 40px);overflow:auto}.src .ln{padding:3px 10px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}.src .ln.on{background:var(--butter);color:#34151d}.src .ln.lost{outline:1px dashed var(--orange)}
-.pill{font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px;white-space:nowrap}.ok{background:var(--sagebg);color:var(--sage)}.about{background:var(--butter);color:#34151d}.need{background:var(--orange);color:light-dark(#fff,#1e1215)}
+.pill{font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px;white-space:nowrap}.ok{background:var(--sagebg);color:var(--sage)}.about{background:var(--butter);color:#34151d}.plain{border:1px solid var(--line);color:var(--soft)}.need{background:var(--orange);color:light-dark(#fff,#1e1215)}
 .item{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:14px;display:grid;gap:10px}.item.bad{border:2px solid var(--orange)}
 .item .f{display:grid;grid-template-columns:minmax(0,1fr) 96px 118px 44px;gap:8px}.item .f input:disabled{opacity:.6}
 .warns{display:grid;gap:0;padding:4px 18px}.warns div{padding:12px 0;border-bottom:1px solid var(--line)}.warns div:last-child{border:0}.warns b{display:block}

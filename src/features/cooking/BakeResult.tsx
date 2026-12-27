@@ -10,6 +10,7 @@ import { Icon } from '../../ui/Icon'
 import { RecipeImage } from '../../ui/RecipeImage'
 import { formatSpan, formatWhen, useNow } from '../../ui/time'
 import { DoughNotes } from './DoughNotes'
+import { WhatYouUsed } from './WhatYouUsed'
 
 export function BakeResult({ bake, observations }: { bake: Bake; observations: Observation[] }) {
   const now = useNow()
@@ -35,7 +36,8 @@ export function BakeResult({ bake, observations }: { bake: Bake; observations: O
         <div className="row"><button className="btn main" disabled={busy} onClick={() => run(async () => { await bakes.saveResult(bake.id, { rating, result: result.trim() }); notify('Result saved.') })}>Save result</button>
           <input className="file" ref={input} id="bake-photo" type="file" accept="image/*" disabled={busy} onChange={event => { const file = event.target.files?.[0]; if (file) void run(async () => { await bakes.setPhoto(bake.id, await preparePhoto(file)); notify('Photo added.'); if (input.current) input.current.value = '' }) }} />
           <label className="btn" style={{ display: 'inline-flex' }} htmlFor="bake-photo">{bake.photoId ? 'Replace photo' : 'Add photo'}</label>
-          {bake.photoId && <button className="btn" onClick={() => { const old = bake.photoId; void run(async () => { await bakes.setPhoto(bake.id, null); notify('Photo removed.', { label: 'Undo', run: () => bakes.setPhoto(bake.id, old) }) }) }}>Remove photo</button>}</div></section>
+          {bake.photoId && <button className="btn" onClick={() => { const old = bake.photoId; void run(async () => { await bakes.setPhoto(bake.id, null); notify('Photo removed.', { label: 'Undo', run: () => bakes.setPhoto(bake.id, old) }) }) }}>Remove photo</button>}</div>
+        <WhatYouUsed bake={bake} /></section>
       <section><h2>What happened</h2><ol className="plan" style={{ marginTop: 12 }}>{schedule(bake, now).map(row => <li key={row.step.id} className={row.state}><span className="small"><strong>{row.state === 'done' ? `${formatWhen(row.start, now)}, took ${formatSpan(row.end - row.start)}` : 'Not done'}</strong>
         {row.state === 'done' && row.step.recipeMinutes !== null && `, recipe says ${formatSpan(row.step.recipeMinutes * 60_000)}`}<br />{row.step.text}</span></li>)}</ol>
         {observations.length > 0 && <><h2 style={{ marginTop: 26 }}>Notes</h2><DoughNotes observations={observations} bake={bake} now={now} /></>}

@@ -2,6 +2,18 @@
 
 Crumbs uses [Semantic Versioning](https://semver.org). `VERSION` is the single source for the number.
 
+## [0.7.0] - 2026-12-27
+
+Phase 2: Ingredient Database
+
+### Added
+
+- Your own products with brand, notes and the fields that fit each kind: protein, flour type, milling and absorption for flour.
+- Side-by-side comparison that says how sure each statement is.
+- Swaps for yeast, flour, fat, sugar and milk, with the new amount.
+- Each bake can note the products used, and each product lists its bakes.
+- Backup format 6.
+
 ## [0.6.0] - 2026-12-27
 
 Phase 2: Smart Planner

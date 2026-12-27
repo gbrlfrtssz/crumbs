@@ -1,12 +1,14 @@
 import { Fragment, useRef, useState } from 'react'
 import { bakersPercent, summarise } from '../../domain/bakers'
 import { formatDate, formatMinutes } from '../../domain/format'
+import { kitchenNotes } from '../../domain/kitchen'
 import { scaledContent } from '../../domain/scaling'
 import { formatWeight } from '../../domain/units'
 import { preparePhoto } from '../../integrations/photo'
 import { IMPORT_ORIGINS } from '../../models/recipe'
-import { bakes, recipes } from '../../storage'
+import { bakes, equipment, recipes } from '../../storage'
 import { ask, attempt, notify } from '../../ui/feedback'
+import { Findings } from '../../ui/Findings'
 import { go, useLive, useUnits } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { formatWhen, useNow } from '../../ui/time'
@@ -16,6 +18,7 @@ export function RecipeDetail({ id }: { id: string }) {
   const found = useLive(() => recipes.get(id), [id])
   const units = useUnits()
   const history = useLive(() => bakes.list(id), [id])
+  const tools = useLive(() => equipment.list(), [])
   const now = useNow()
   const currentVersion = found?.version.id
   const scale = useLive(async () => currentVersion ? recipes.getScale(id, currentVersion) : null, [id, currentVersion])
@@ -37,6 +40,7 @@ export function RecipeDetail({ id }: { id: string }) {
   const sweets = recipe.category === 'Sweets'
   const view = (versionId: string | null) => { setViewing(versionId); scrollTo(0, 0) }
 
+  const notes = kitchenNotes(content, tools ?? [])
   const running = history?.find(bake => bake.status === 'active')
   const startBake = async () => {
     setBusy(true)
@@ -136,6 +140,7 @@ export function RecipeDetail({ id }: { id: string }) {
       </section>
       <section><h2>Method</h2><ol className="steps">{content.steps.map(step => <li key={step.id}>{step.text}</li>)}</ol></section>
     </div>
+    {notes.length > 0 && <section style={{ marginTop: 34 }}><h2 style={{ marginBottom: 12 }}>In your kitchen</h2><Findings items={notes} /></section>}
     {history && history.length > 0 && <section className="panel" style={{ marginTop: 34 }}><h2>Bakes</h2><div className="vers">{history.slice(0, 20).map(bake => <div key={bake.id}>
       <span><strong>{formatWhen(Date.parse(bake.startedAt), now)}</strong> <span className="tag">{bake.status === 'active' ? 'Baking now' : bake.status === 'stopped' ? 'Stopped' : bake.rating ? `${bake.rating} of 5` : 'Finished'}</span>
         <br /><span className="small soft">{[`Version ${versions.find(item => item.id === bake.versionId)?.number ?? '?'}`, bake.scaled && bake.content.yieldText, bake.result.slice(0, 120)].filter(Boolean).join(', ')}</span></span>

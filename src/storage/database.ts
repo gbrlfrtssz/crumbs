@@ -5,6 +5,7 @@ import {
   newId, nowIso, type AuditEntry, type ImportSource, type Media, type Recipe, type RecipeDraft, type RecipeVersion, type Settings,
 } from '../models/recipe'
 import type { Plan } from '../models/plan'
+import type { Equipment, PantryItem } from '../models/kitchen'
 import type { Bake, Timer } from '../models/bake'
 import type { Feeding, Observation, Starter } from '../models/starter'
 
@@ -28,6 +29,8 @@ export class CrumbsDatabase extends Dexie {
   bakes!: EntityTable<Bake, 'id'>
   timers!: EntityTable<Timer, 'id'>
   plans!: Table<Plan, string>
+  pantry!: Table<PantryItem, string>
+  equipment!: Table<Equipment, string>
   drafts!: Table<RecipeDraft | ImportDraft | SavedScale, string>
   settings!: EntityTable<Settings, 'id'>
 

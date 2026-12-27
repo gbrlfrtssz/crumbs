@@ -12,6 +12,7 @@ import { useUnits } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { formatSpan, formatWhen, useNow } from '../../ui/time'
 import { DoughNotes } from './DoughNotes'
+import { WhatYouUsed } from './WhatYouUsed'
 
 const SIGNS = ['Dough still firm', 'Dough is more elastic', 'Folds completed', 'Dough feels airy'] as const
 
@@ -93,6 +94,7 @@ export function CookingMode({ bake, observations, timers }: { bake: Bake; observ
           <ol className="plan">{plan.map(row => <li key={row.step.id} className={row.state}><span className="small"><strong>{formatWhen(row.start, now)}</strong>{row.state === 'done' ? `, took ${formatSpan(row.end - row.start)}` : row.guessed ? `, no time given, ${GUESS_MINUTES} min assumed` : ''}<br /><span className="clip">{row.step.text}</span></span>
             {row.state !== 'done' && <MinutesBox key={row.step.minutes} value={row.step.minutes} label={`Minutes for step ${row.index + 1}`} onSave={minutes => run(() => bakes.setMinutes(bake.id, row.step.id, minutes))} />}</li>)}</ol>
           <p style={{ marginTop: 12 }}>Likely finished about <strong>{formatWhen(plan.at(-1)!.end, now)}</strong>.</p></details>
+        <WhatYouUsed bake={bake} />
         {observations.length > 0 && <details className="panel"><summary>Notes so far ({observations.length})</summary><DoughNotes observations={observations} bake={bake} now={now} /></details>}
       </aside>
     </div>

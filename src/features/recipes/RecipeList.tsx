@@ -44,6 +44,7 @@ export function RecipeList() {
 
   return <>
     <div className="row between"><h1>Recipes</h1><a className="btn main" href="#add-recipe"><Icon name="plus" />New recipe</a></div>
+    <div className="row" style={{ marginTop: 14 }}><a className="btn" href="#ingredients">Ingredients</a><a className="btn" href="#kitchen">Kitchen</a></div>
     <div className="find">
       <input type="search" value={filters.query} onChange={event => change({ query: event.target.value })}
         placeholder="Name or ingredient" aria-label="Search recipes" />

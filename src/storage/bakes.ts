@@ -91,6 +91,12 @@ export class BakeRepository {
   resume(id: string) {
     return this.edit(id, async bake => bake.status === 'stopped' ? { status: 'active' as const, finishedAt: null } : {}, 'bake.resumed')
   }
+  setUsed(id: string, ingredientId: string, pantryId: string | null) {
+    return this.edit(id, async bake => ({ used: [...(bake.used ?? []).filter(use => use.ingredientId !== ingredientId), ...(pantryId ? [{ ingredientId, pantryId }] : [])] }))
+  }
+  setEquipment(id: string, toolId: string, used: boolean) {
+    return this.edit(id, async bake => ({ equipment: [...(bake.equipment ?? []).filter(item => item !== toolId), ...(used ? [toolId] : [])] }))
+  }
   saveResult(id: string, result: Pick<Bake, 'rating' | 'result'>) { return this.edit(id, async () => result) }
   setPhoto(id: string, photo: Media | string | null) {
     return this.edit(id, async () => {

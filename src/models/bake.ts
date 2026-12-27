@@ -26,6 +26,11 @@ export const bakeSchema = z.object({
     at: date, stepId: uuid, from: minutes.nullable(), to: minutes.nullable(), reason: z.string().max(300), actor: z.enum(['user', 'system']),
   }).strict()).max(2000),
   rating: z.number().int().min(1).max(5).nullable(), result: z.string().max(4000), photoId: uuid.nullable(),
+  // Later additions. Bakes from before them do not have these fields.
+  /** Which product was used for an ingredient (0.7.0). */
+  used: z.array(z.object({ ingredientId: uuid, pantryId: uuid }).strict()).max(100).optional(),
+  /** Equipment used (0.8.0). */
+  equipment: z.array(uuid).max(60).optional(),
 }).strict()
 
 export type BakeStep = z.infer<typeof bakeStepSchema>

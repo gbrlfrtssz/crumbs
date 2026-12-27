@@ -3,12 +3,13 @@
 import { z } from 'zod'
 import { auditSchema, importSourceSchema, nowIso, recipeSchema, versionSchema, type Media } from '../models/recipe'
 import { bakeSchema } from '../models/bake'
+import { equipmentSchema, pantrySchema } from '../models/kitchen'
 import { planSchema } from '../models/plan'
 import { feedingSchema, observationSchema, starterSchema } from '../models/starter'
 import { audit, whileReplacing, type CrumbsDatabase } from './database'
 
-/** 1: v0.1.0. 2: import sources, parts, as-needed amounts. 3: starters, feedings, observations. 4: bakes. 5: plans. */
-export const BACKUP_FORMAT = 5
+/** 1: v0.1.0. 2: import sources, parts, as-needed amounts. 3: starters, feedings, observations. 4: bakes. 5: plans. 6: pantry, equipment. */
+export const BACKUP_FORMAT = 6
 export const BACKUP_LIMIT = 100 * 1024 * 1024
 const PHOTO_LIMIT = 5 * 1024 * 1024
 
@@ -30,6 +31,8 @@ export const librarySchema = z.object({
   observations: z.array(observationSchema).max(1_000_000).default([]),
   bakes: z.array(bakeSchema).max(100_000).default([]),
   plans: z.array(planSchema).max(100_000).default([]),
+  pantry: z.array(pantrySchema).max(20_000).default([]),
+  equipment: z.array(equipmentSchema).max(5000).default([]),
 }).strict()
 export type LibraryData = z.infer<typeof librarySchema>
 /** Photos still in use by recipes and bakes. */
@@ -51,7 +54,7 @@ const unique = (values: string[]) => new Set(values).size === values.length
 
 /** Every recipe must reach its own versions, or nothing is restored. */
 export function checkLibrary(library: LibraryData) {
-  const { recipes, recipeVersions, importSources, starters, feedings, bakes, plans } = library
+  const { recipes, recipeVersions, importSources, starters, feedings, bakes, plans, pantry, equipment } = library
   assertValid(LIBRARY_TABLES.every(name => unique(library[name].map(item => item.id))), 'The backup has the same record twice.')
   assertValid(unique(recipeVersions.map(v => `${v.recipeId}/${v.number}`)), 'The backup has the same version number twice.')
   const versions = new Map(recipeVersions.map(version => [version.id, version]))
@@ -61,6 +64,8 @@ export function checkLibrary(library: LibraryData) {
   assertValid(bakes.every(bake => ids.has(bake.recipeId) && bake.current < bake.steps.length), 'The backup has a bake without its recipe or step.')
   const jars = new Set(starters.map(starter => starter.id))
   assertValid(feedings.every(feeding => jars.has(feeding.starterId)), 'The backup has a feeding without its starter.')
+  const products = new Set(pantry.map(item => item.id)), tools = new Set(equipment.map(item => item.id))
+  assertValid(bakes.every(bake => (bake.used ?? []).every(use => products.has(use.pantryId)) && (bake.equipment ?? []).every(id => tools.has(id))), 'The backup has a bake with an unknown ingredient or tool.')
   assertValid(plans.every(plan => ids.has(plan.recipeId) && (!plan.starterId || jars.has(plan.starterId))), 'The backup has a plan without its recipe or starter.')
   assertValid(recipes.every(recipe => versions.get(recipe.currentVersionId)?.recipeId === recipe.id
     && versions.get(recipe.originalVersionId)?.recipeId === recipe.id

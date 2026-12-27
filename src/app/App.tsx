@@ -6,6 +6,8 @@ import { TimerCenter } from '../features/cooking/TimerCenter'
 import { AddRecipe } from '../features/import/AddRecipe'
 import { ImportReview } from '../features/import/ImportReview'
 import { ImportText } from '../features/import/ImportText'
+import { EquipmentForm, Kitchen } from '../features/kitchen/Kitchen'
+import { Pantry, PantryForm } from '../features/kitchen/Pantry'
 import { PlanDetail } from '../features/planner/PlanDetail'
 import { PlanForm } from '../features/planner/PlanForm'
 import { Planner } from '../features/planner/Planner'
@@ -26,12 +28,14 @@ import { Icon } from '../ui/Icon'
 const NAV = [['home', 'Home'], ['recipes', 'Recipes'], ['starters', 'Starters'], ['planner', 'Planner'], ['activity', 'Activity']] as const
 
 function screen(route: string): [section: string, view: ReactNode] {
-  const [, action, id] = /^(recipe|edit|scale|bake|plan|new-plan)-([0-9a-f-]{36})$/.exec(route) ?? []
+  const [, action, id] = /^(recipe|edit|scale|bake|plan|new-plan|ingredient|equipment)-([0-9a-f-]{36})$/.exec(route) ?? []
   if (action === 'recipe') return ['recipes', <RecipeDetail key={id} id={id!} />]
   if (action === 'edit') return ['recipes', <RecipeEditor key={id} id={id!} />]
   if (action === 'bake') return ['recipes', <BakePage key={id} id={id!} />]
   if (action === 'plan') return ['planner', <PlanDetail key={id} id={id!} />]
   if (action === 'new-plan') return ['planner', <PlanForm key={id} recipeId={id!} />]
+  if (action === 'ingredient') return ['recipes', <PantryForm key={id} id={id!} />]
+  if (action === 'equipment') return ['recipes', <EquipmentForm key={id} id={id!} />]
   if (action === 'scale') return ['recipes', <ScaleRecipe key={id} id={id!} />]
   const [, starterAction, starterId, feedingId] = /^(starter|edit-starter|feed)-([0-9a-f-]{36})(?:-([0-9a-f-]{36}))?$/.exec(route) ?? []
   if (starterAction === 'starter') return ['starters', <StarterDetail key={starterId} id={starterId!} />]
@@ -46,6 +50,10 @@ function screen(route: string): [section: string, view: ReactNode] {
     case 'import-ai': return ['recipes', <ImportText key="ai" way="ai" />]
     case 'import-pdf': return ['recipes', <ImportText key="pdf" way="pdf" />]
     case 'import-review': return ['recipes', <ImportReview />]
+    case 'ingredients': return ['recipes', <Pantry />]
+    case 'new-ingredient': return ['recipes', <PantryForm key="new" id={null} />]
+    case 'kitchen': return ['recipes', <Kitchen />]
+    case 'new-equipment': return ['recipes', <EquipmentForm key="new" id={null} />]
     case 'recipes': return ['recipes', <RecipeList />]
     case 'starters': return ['starters', <Starters />]
     case 'new-plan': return ['planner', <PlanForm key="new" recipeId={null} />]
