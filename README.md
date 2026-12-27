@@ -2,7 +2,7 @@
 
 Your Personal Baking Companion. Recipes, baker's maths, sourdough starters and guided bakes, in an app that installs on your phone and works offline.
 
-**Version 0.5.0.** Phase 1 complete: library, import, scaling, starters and Cooking Mode.
+**Version 0.10.0.** Phases 1 and 2 complete: library, import, scaling, starters, Cooking Mode, planner, ingredients, kitchen, history and Ask Crumbs.
 
 Open it at https://gbrlfrtssz.github.io/crumbs/
 
