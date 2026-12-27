@@ -1,12 +1,16 @@
 # Project index
 
-Version 0.3.0. Read this first in a new session, then the document for the area you will change.
+Version 0.4.0. Read this first in a new session, then the document for the area you will change.
 
 | Path | Holds |
 | --- | --- |
 | `VERSION` | Current release number. The app, build and changelog follow it |
 | `src/models/recipe.ts` | Types and validation for every stored record |
 | `src/domain/bakers.ts` | Hydration, baker's percentages, ingredient type suggestions |
+| `src/models/starter.ts` | Types and validation for starters, feedings and observations |
+| `src/domain/starters.ts` | Peak estimate, learning, fridge time, growth, mix calculator |
+| `src/storage/starters.ts` | The only way to read or write starters |
+| `src/integrations/calendar.ts` | Calendar files with an alarm |
 | `src/domain/scaling.ts` | Scaling, locks, target hydration, rounding, notes |
 | `src/domain/units.ts` | Grams, ounces and pounds on screen |
 | `src/domain/importText.ts` | Reads recipe text in English and Portuguese, without AI |

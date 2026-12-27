@@ -6,6 +6,7 @@ import { createBackup, inspectBackup, readLibrary, replaceLibrary } from '../../
 import { CrumbsDatabase } from '../../src/storage/database'
 import { RecipeRepository } from '../../src/storage/recipes'
 import { addPoint, cleanPhotos, KEEP_POINTS, RecoveryDatabase, restorePoint, startStorage } from '../../src/storage/recovery'
+import { StarterRepository } from '../../src/storage/starters'
 import { countryLoaf, meta } from '../fixtures'
 
 let db: CrumbsDatabase, recovery: RecoveryDatabase, repo: RecipeRepository, name: string
@@ -133,6 +134,49 @@ describe('backup file', () => {
     await expect(replaceLibrary(db, twice, [], 'test')).rejects.toThrow()
     expect(await snapshot()).toBe(before)
     await expect(db.recipeVersions.clear()).rejects.toThrow(/cannot be deleted/)
+  })
+})
+
+describe('starters', () => {
+  const details = { name: 'Bubbles', flour: 'Rye', ratio: { starter: 1, flour: 5, water: 5 }, roomC: 24, feedEveryHours: 24, fridgeEveryDays: 5, notes: '' }
+  const fed = { at: '2026-12-20T08:00:00.000Z', starterGrams: 10, flourGrams: 50, waterGrams: 50, flour: 'Rye', tempC: 24, startHeightMm: 40, note: '' }
+  it('keeps every record, corrections included, and refuses edits', async () => {
+    const jars = new StarterRepository(db), id = await jars.create(details)
+    const first = await jars.feed(id, fed)
+    await jars.feed(id, { ...fed, flourGrams: 60 }, first)
+    await jars.moveFridge(id, true)
+    await jars.moveFridge(id, true)
+    const file = (await jars.get(id))!
+    expect([file.feedings.length, file.observations.length]).toEqual([2, 1])
+    expect(file.starter.fridgeSince).not.toBeNull()
+    await expect(db.feedings.update(first, { flourGrams: 1 })).rejects.toThrow(/immutable/)
+    await expect(db.observations.clear()).rejects.toThrow(/cannot be deleted/)
+    await jars.moveFridge(id, false)
+    expect((await jars.get(id))!.starter).toMatchObject({ fridgeSince: null, reactivatingSince: expect.any(String) })
+  })
+  it('refuses a feeding for a missing starter or with impossible values', async () => {
+    const jars = new StarterRepository(db), id = await jars.create(details)
+    await expect(jars.feed(newId(), fed)).rejects.toThrow()
+    await expect(jars.feed(id, { ...fed, tempC: 400 })).rejects.toThrow()
+    expect(await db.feedings.count()).toBe(0)
+  })
+  it('travels in backups and recovery points, and older ones still open', async () => {
+    const jars = new StarterRepository(db), id = await jars.create(details)
+    await jars.feed(id, fed)
+    const before = await readLibrary(db), file = await createBackup(db, '0.4.0')
+    const checked = await inspectBackup(file)
+    expect(checked.library).toEqual(before)
+    const orphan = JSON.parse(await file.text())
+    orphan.data.starters = []
+    await expect(inspectBackup(new Blob([JSON.stringify(orphan)]))).rejects.toThrow(/without its starter/)
+    const old = JSON.parse(await file.text())
+    old.formatVersion = 2
+    for (const table of ['starters', 'feedings', 'observations']) delete old.data[table]
+    expect((await inspectBackup(new Blob([JSON.stringify(old)]))).library.starters).toEqual([])
+    await addPoint(recovery, before, 'daily')
+    await jars.setDeleted(id, true)
+    await restorePoint(db, recovery, (await recovery.points.toArray())[0]!.id)
+    expect(await jars.list()).toHaveLength(1)
   })
 })
 

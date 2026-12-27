@@ -32,6 +32,12 @@ Crumbs Reader starts its result with `[Crumbs Reader: photo]` or `[Crumbs Reader
 
 A scale is a small record: factor, pieces, locks, target hydration and rounding. The amounts are calculated from the version each time, so there is no second copy to go wrong. "Use for this bake" stores that record beside the drafts, tied to one version. A new version drops it.
 
+## Starter estimates
+
+The peak is `base hours x feed size / temperature speed`. Base is 6 hours at 22°C after a 1:1:1 feed, speed is x2.5 per 10°C, and fridge time counts at 6%. These are rules of thumb taken from SourDough, not measurements, so the app shows a window and the label "Estimated". After three marked peaks, the median of that starter replaces the base and the spread of its peaks sets the window.
+
+Feedings and observations are append-only. A correction is a new feeding that points to the one it replaces.
+
 ## Offline and updates
 
 The service worker stores the whole app. A new release waits until the user taps Update. Drafts are written on every change, so the reload loses nothing.

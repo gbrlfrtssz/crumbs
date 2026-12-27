@@ -2,9 +2,9 @@
 
 | Suite | Command | Covers |
 | --- | --- | --- |
-| Unit | `npm test` | 21 kinds of ingredient line, whole recipes, warnings, calculations checked by hand, 500 random doughs, typed numbers, filters, drafts |
+| Unit | `npm test` | 21 kinds of ingredient line, whole recipes, warnings, scaling, starter estimates, calendar files, calculations checked by hand, 500 random doughs, typed numbers, filters, drafts |
 | Storage | `npm test` | Versions, failed saves, backup and damaged files, interrupted restores, recovery points, structure changes |
-| Browser | `npm run build && npm run test:e2e` | Eleven full flows on phone, tablet and computer sizes, with offline use |
+| Browser | `npm run build && npm run test:e2e` | Seventeen full flows on phone, tablet and computer sizes, with offline use |
 
 Set `CHROME_PATH` to use an installed Chrome. Set `WEBKIT=1` to add the Safari engine after `npx playwright install webkit`. GitHub runs both engines on every push to `main`. The offline flow is skipped on the Safari engine, because the test tool cannot do it there.
 

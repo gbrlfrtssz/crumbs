@@ -2,6 +2,26 @@
 
 Crumbs uses [Semantic Versioning](https://semver.org). `VERSION` is the single source for the number.
 
+## [0.4.0] - 2026-12-27
+
+Phase 1, Block 4: Starter Management.
+
+### Added
+
+- Several starters, each with its flour, feeding ratio, hydration, reminders and notes.
+- Feedings with weights, temperature, starting height and time. Corrections keep the old record.
+- Checks with height, bubbles, consistency, smell and notes. Growth is measured from the feeding height.
+- Peak window, always marked as estimated. After three marked peaks it learns from that starter.
+- Fridge mode with its own reminder, five days at first, and steps to wake the starter up.
+- A mix calculator for the amount a dough needs.
+- Calendar files with an alarm for the next feeding and the estimated peak.
+- Choose one of your starters when scaling a recipe, so its hydration counts.
+- Activity shows recipes, feedings and checks.
+
+### Changed
+
+- Backup files use format 3. Older files still restore.
+
 ## [0.3.0] - 2026-12-27
 
 Phase 1, Block 3: Recipe Scaling.

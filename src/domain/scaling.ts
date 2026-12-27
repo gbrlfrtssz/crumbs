@@ -12,6 +12,8 @@ export interface ScaleState {
   /** Target hydration. Only the water changes to reach it. */
   hydration: number | null
   step: RoundingStep
+  /** One of the user's starters. Its hydration replaces the one in the recipe. */
+  starter?: { id: string; hydration: number } | null
 }
 export interface ScaledIngredient extends Ingredient {
   originalGrams: number | null
@@ -44,7 +46,7 @@ export function writeYield(text: string, pieces: number) {
 export const originalScale = (content: RecipeContent): ScaleState =>
   ({ factor: 1, pieces: readYield(content.yieldText).count, locks: {}, hydration: null, step: 1 })
 
-export const isOriginal = (content: RecipeContent, state: ScaleState) => state.factor === 1 && state.hydration === null
+export const isOriginal = (content: RecipeContent, state: ScaleState) => state.factor === 1 && state.hydration === null && !state.starter
   && content.ingredients.every(item => state.locks[item.id] === undefined || state.locks[item.id] === item.grams)
 
 const tidy = (value: number) => Math.round(value * 1000) / 1000
@@ -58,7 +60,8 @@ function amounts(content: RecipeContent, state: ScaleState, rounded: boolean): S
   const rows: ScaledIngredient[] = content.ingredients.map(item => {
     const locked = item.grams !== null && state.locks[item.id] !== undefined
     return {
-      ...item, originalGrams: item.grams, locked, setByHydration: false, unreachable: false,
+      ...item, ...(item.kind === 'starter' && state.starter ? { starterHydration: state.starter.hydration } : {}),
+      originalGrams: item.grams, locked, setByHydration: false, unreachable: false,
       grams: item.grams === null ? null : locked ? state.locks[item.id]! : item.grams * state.factor,
     }
   })

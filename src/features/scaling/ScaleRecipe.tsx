@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { bakersPercent, EGG_GRAMS } from '../../domain/bakers'
 import {
-  factorForTotal, isOriginal, originalScale, readYield, scaledContent, scaleIngredients, scaleNotes, shares, writeYield,
+  factorForTotal, isOriginal, originalScale, readYield, scaledContent, scaleIngredients, scaleNotes, shares, usedStarterHydration, writeYield,
   type RoundingStep, type ScaleState,
 } from '../../domain/scaling'
 import { formatWeight, toGrams, unitName, weightInput } from '../../domain/units'
 import type { LibraryItem } from '../../models/recipe'
-import { recipes } from '../../storage'
+import { hydrationOf } from '../../domain/starters'
+import { recipes, starters } from '../../storage'
 import { attempt, notify } from '../../ui/feedback'
 import { go, useLive, useUnits } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
@@ -25,6 +26,7 @@ export function ScaleRecipe({ id }: { id: string }) {
 function ScaleForm({ item, saved }: { item: LibraryItem; saved: ScaleState | null }) {
   const { recipe, version: { id: versionId, content } } = item
   const units = useUnits()
+  const jars = useLive(() => starters.list(), [])
   const [state, setState] = useState(saved ?? originalScale(content))
   const [stuck, setStuck] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -81,6 +83,11 @@ function ScaleForm({ item, saved }: { item: LibraryItem; saved: ScaleState | nul
           <label>Target hydration, % (optional)<NumberField label="Target hydration" value={state.hydration === null ? '' : String(state.hydration)} placeholder={before.hydration.toFixed(1)}
             onClear={() => change({ hydration: null })} onNumber={value => { if (value >= 30 && value <= 130) change({ hydration: value }) }} /></label>
           <p className="small soft">Between 30 and 130%. Only the water changes to reach it.</p></>}
+        {jars && jars.length > 0 && content.ingredients.some(row => row.kind === 'starter') && <><label>Starter to use<select value={state.starter?.id ?? ''} onChange={event => {
+          const jar = jars.find(file => file.starter.id === event.target.value)?.starter
+          change({ starter: jar ? { id: jar.id, hydration: Math.round(hydrationOf(jar.ratio) * 10) / 10 } : null })
+        }}><option value="">As the recipe says, {usedStarterHydration(content)}%</option>{jars.map(({ starter }) => <option key={starter.id} value={starter.id}>{starter.name}, {hydrationOf(starter.ratio).toFixed(0)}%</option>)}</select></label>
+          <p className="small soft">Its flour and water count in the hydration.</p></>}
         {units === 'metric' && <><label>Round weights to<select value={state.step} onChange={event => change({ step: Number(event.target.value) as RoundingStep })}>
           <option value={1}>1 g</option><option value={5}>5 g</option><option value={0.1}>0.1 g</option></select></label>
           <p className="small soft">Under 10 g, one decimal is always kept.</p></>}

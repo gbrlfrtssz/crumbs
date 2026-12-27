@@ -10,6 +10,9 @@ import { RecipeEditor } from '../features/recipes/RecipeEditor'
 import { RecipeList } from '../features/recipes/RecipeList'
 import { ScaleRecipe } from '../features/scaling/ScaleRecipe'
 import { Settings } from '../features/settings/Settings'
+import { FeedForm } from '../features/starters/FeedForm'
+import { StarterDetail } from '../features/starters/StarterDetail'
+import { StarterForm } from '../features/starters/StarterForm'
 import { Starters } from '../features/starters/Starters'
 import { db } from '../storage'
 import { Feedback, messageOf } from '../ui/feedback'
@@ -23,7 +26,12 @@ function screen(route: string): [section: string, view: ReactNode] {
   if (action === 'recipe') return ['recipes', <RecipeDetail key={id} id={id!} />]
   if (action === 'edit') return ['recipes', <RecipeEditor key={id} id={id!} />]
   if (action === 'scale') return ['recipes', <ScaleRecipe key={id} id={id!} />]
+  const [, starterAction, starterId, feedingId] = /^(starter|edit-starter|feed)-([0-9a-f-]{36})(?:-([0-9a-f-]{36}))?$/.exec(route) ?? []
+  if (starterAction === 'starter') return ['starters', <StarterDetail key={starterId} id={starterId!} />]
+  if (starterAction === 'edit-starter') return ['starters', <StarterForm key={starterId} id={starterId!} />]
+  if (starterAction === 'feed') return ['starters', <FeedForm key={route} id={starterId!} correcting={feedingId ?? null} />]
   switch (route) {
+    case 'new-starter': return ['starters', <StarterForm key="new" id={null} />]
     case 'new-recipe': return ['recipes', <RecipeEditor key="new" id={null} />]
     case 'add-recipe': return ['recipes', <AddRecipe />]
     case 'import-text': return ['recipes', <ImportText key="text" way="text" />]

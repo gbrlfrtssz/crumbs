@@ -9,7 +9,7 @@ Each block starts only after the previous one is approved.
 | 1. Base and Recipe Library | 0.1.0 | Done |
 | 2. Recipe Import | 0.2.0 | Done. Links in 0.2.1 |
 | 3. Recipe Scaling | 0.3.0 | Done |
-| 4. Starter Management | 0.4.0 | Planned |
+| 4. Starter Management | 0.4.0 | Done |
 | 5. Cooking Mode | 0.5.0 | Planned |
 
 Version 1.0.0 comes after Phase 1 and at least three real bakes without losing data.

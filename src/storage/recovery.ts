@@ -1,8 +1,8 @@
 // Recovery points live in their own database, so a problem in the main one cannot take them down.
-// They hold recipes and versions. Photos stay in the main database while a point still uses them.
+// They hold recipes, versions, starters and their records. Photos stay in the main database while a point still uses them.
 import Dexie, { type EntityTable } from 'dexie'
 import { newId, nowIso } from '../models/recipe'
-import { checkLibrary, librarySchema, readLibrary, replaceLibrary, type LibraryData } from './backup'
+import { checkLibrary, LIBRARY_TABLES, librarySchema, readLibrary, replaceLibrary, type LibraryData } from './backup'
 import { defaultSettings, SCHEMA_VERSION, type CrumbsDatabase } from './database'
 
 export const KEEP_POINTS = 7
@@ -21,7 +21,7 @@ const localDay = (date = new Date()) => [date.getFullYear(), date.getMonth() + 1
   .map(part => String(part).padStart(2, '0')).join('-')
 
 export async function addPoint(recovery: RecoveryDatabase, library: LibraryData, reason: RecoveryReason) {
-  if (!library.recipes.length) return
+  if (!library.recipes.length && !library.starters.length) return
   await recovery.transaction('rw', recovery.points, async () => {
     await recovery.points.add({ id: newId(), at: nowIso(), day: localDay(), reason, recipes: library.recipes.length, library })
     const old = await recovery.points.orderBy('at').reverse().offset(KEEP_POINTS).primaryKeys()
@@ -36,10 +36,8 @@ async function pointBeforeUpgrade(db: CrumbsDatabase, recovery: RecoveryDatabase
   try {
     if (raw.verno >= SCHEMA_VERSION) return
     const read = async (table: string) => raw.tables.some(item => item.name === table) ? raw.table(table).toArray() : []
-    await addPoint(recovery, {
-      recipes: await read('recipes'), recipeVersions: await read('recipeVersions'), auditLog: await read('auditLog'),
-      importSources: await read('importSources'),
-    }, 'before-update')
+    const rows = await Promise.all(LIBRARY_TABLES.map(read))
+    await addPoint(recovery, Object.fromEntries(LIBRARY_TABLES.map((name, index) => [name, rows[index]])) as LibraryData, 'before-update')
   } finally {
     raw.close()
   }

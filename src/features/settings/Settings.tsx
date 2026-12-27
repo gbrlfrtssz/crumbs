@@ -58,7 +58,7 @@ export function Settings() {
         <option value="metric">Grams</option><option value="imperial">Ounces and pounds</option></select></label>
       <p className="small soft" style={{ marginTop: 8 }}>Recipes are always stored and typed in grams. Ounces are shown when you read or scale one.</p></section>
     <section className="panel"><h2>Backup file</h2>
-      <p style={{ margin: '8px 0 14px' }}>Holds every recipe, version, photo and import source. Keep it in iCloud or on your computer. It is also how you move your library to another device.</p>
+      <p style={{ margin: '8px 0 14px' }}>Holds everything: recipes, versions, photos, import sources and starters. Keep it in iCloud or on your computer. It is also how you move your library to another device.</p>
       <p className="soft small" style={{ marginBottom: 14 }}>{settings?.lastBackupAt ? `Last backup: ${formatDateTime(settings.lastBackupAt)}` : 'No backup file yet.'}</p>
       <div className="row">
         <button className="btn main" disabled={busy} onClick={backup}>Save backup file</button>
@@ -82,6 +82,6 @@ export function Settings() {
           notify(on ? 'Protected storage is on.' : 'The browser said no for now. Keep a backup file.')
         }}>Ask for protected storage</button></div>}
     </section>
-    <p className="small soft">Parts of Crumbs are adapted from Savora and Sourdodo, both open source under the MIT License. <a href="licenses.txt" style={{ color: 'inherit' }}>Read the licences</a></p>
+    <p className="small soft">Parts of Crumbs are adapted from Savora, Sourdodo and SourDough, all open source under the MIT License. <a href="licenses.txt" style={{ color: 'inherit' }}>Read the licences</a></p>
   </div>
 }

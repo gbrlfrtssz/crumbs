@@ -1,7 +1,9 @@
-import { db, recipes } from '../../storage'
+import { starterStatus } from '../../domain/starters'
+import { db, recipes, starters } from '../../storage'
 import { useLive } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { Illustration, RecipeImage } from '../../ui/RecipeImage'
+import { useNow } from '../../ui/time'
 import { RecipeCard } from '../recipes/RecipeCard'
 
 const WEEK = 7 * 24 * 60 * 60 * 1000
@@ -9,13 +11,17 @@ const WEEK = 7 * 24 * 60 * 60 * 1000
 export function Home() {
   const all = useLive(() => recipes.list(), [])
   const settings = useLive(async () => (await db.settings.get('local')) ?? null, [])
-  if (!all || !settings) return <p className="soft" role="status">Loading…</p>
+  const jars = useLive(() => starters.list(), [])
+  const now = useNow()
+  if (!all || !settings || !jars) return <p className="soft" role="status">Loading…</p>
   const sorted = [...all].sort((a, b) => b.recipe.createdAt.localeCompare(a.recipe.createdAt))
   const lead = sorted.find(item => item.recipe.favourite) ?? sorted[0]
   const last = settings.lastBackupAt
   const changed = all.some(item => !last || item.recipe.updatedAt > last)
   const remind = all.length > 0 && changed && (!last || Date.now() - Date.parse(last) > WEEK)
+  const due = jars.filter(({ starter, feedings, observations }) => starterStatus(starter, feedings, observations, now).overdue)
   return <>
+    {due.map(({ starter }) => <div className="notice" key={starter.id}><span><strong>{starter.name}</strong> is due for a feeding.</span><a className="btn" href={`#starter-${starter.id}`}>Open</a></div>)}
     {remind && <div className="notice"><span>{last ? 'Your last backup file is over a week old.' : 'Your recipes only exist on this device. Save a backup file.'}</span>
       <a className="btn" href="#about">Back up</a></div>}
     <section className="hero">

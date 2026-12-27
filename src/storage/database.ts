@@ -4,6 +4,7 @@ import type { ScaleState } from '../domain/scaling'
 import {
   newId, nowIso, type AuditEntry, type ImportSource, type Media, type Recipe, type RecipeDraft, type RecipeVersion, type Settings,
 } from '../models/recipe'
+import type { Feeding, Observation, Starter } from '../models/starter'
 
 export const SCHEMA_VERSION = 1
 
@@ -19,6 +20,9 @@ export class CrumbsDatabase extends Dexie {
   media!: EntityTable<Media, 'id'>
   auditLog!: EntityTable<AuditEntry, 'id'>
   importSources!: EntityTable<ImportSource, 'id'>
+  starters!: EntityTable<Starter, 'id'>
+  feedings!: EntityTable<Feeding, 'id'>
+  observations!: EntityTable<Observation, 'id'>
   drafts!: Table<RecipeDraft | ImportDraft | SavedScale, string>
   settings!: EntityTable<Settings, 'id'>
 
@@ -32,26 +36,21 @@ export class CrumbsDatabase extends Dexie {
       drafts: 'id',
       settings: 'id',
       importSources: 'id, recipeId',
-      // Reserved by the approved data model. Empty until their blocks are built.
       starters: 'id, updatedAt',
       feedings: 'id, starterId, at',
       observations: 'id, subjectId, at',
+      // Reserved by the approved data model. Empty until their block is built.
       bakes: 'id, recipeId, startedAt',
       timers: 'id, bakeId',
     })
-    // The rule that protects the original lives in the storage layer, not on a screen.
-    this.recipeVersions.hook('updating', () => {
-      throw new Error('Recipe versions are immutable. Save a new version instead.')
-    })
-    this.importSources.hook('updating', () => {
-      throw new Error('The source of an import is immutable.')
-    })
-    this.importSources.hook('deleting', () => {
-      if (!replacing.has(this)) throw new Error('The source of an import cannot be deleted.')
-    })
-    this.recipeVersions.hook('deleting', () => {
-      if (!replacing.has(this)) throw new Error('Recipe versions cannot be deleted.')
-    })
+    // The rules that protect history live in the storage layer, not on a screen.
+    const permanent: [Table, string][] = [
+      [this.recipeVersions, 'Recipe versions'], [this.importSources, 'Import sources'], [this.feedings, 'Feedings'], [this.observations, 'Observations'],
+    ]
+    for (const [table, label] of permanent) {
+      table.hook('updating', () => { throw new Error(`${label} are immutable. Save a new record instead.`) })
+      table.hook('deleting', () => { if (!replacing.has(this)) throw new Error(`${label} cannot be deleted.`) })
+    }
   }
 }
 
