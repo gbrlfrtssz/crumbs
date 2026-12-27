@@ -1,12 +1,14 @@
 # Project index
 
-Version 0.2.0. Read this first in a new session, then the document for the area you will change.
+Version 0.3.0. Read this first in a new session, then the document for the area you will change.
 
 | Path | Holds |
 | --- | --- |
 | `VERSION` | Current release number. The app, build and changelog follow it |
 | `src/models/recipe.ts` | Types and validation for every stored record |
 | `src/domain/bakers.ts` | Hydration, baker's percentages, ingredient type suggestions |
+| `src/domain/scaling.ts` | Scaling, locks, target hydration, rounding, notes |
+| `src/domain/units.ts` | Grams, ounces and pounds on screen |
 | `src/domain/importText.ts` | Reads recipe text in English and Portuguese, without AI |
 | `src/domain/importReview.ts` | The import review: rows, warnings, checked result |
 | `src/domain/draft.ts` | Typed text to checked recipe, and back |
@@ -17,7 +19,7 @@ Version 0.2.0. Read this first in a new session, then the document for the area 
 | `src/storage/backup.ts` | Backup file: create, check, restore |
 | `src/storage/recovery.ts` | Start-up, recovery points, photo clean-up |
 | `src/integrations/` | Photos, files, PDF text, device storage, address of Crumbs Reader |
-| `src/features/` | One folder per module: home, recipes, import, starters, planner, activity, settings |
+| `src/features/` | One folder per module: home, recipes, import, scaling, starters, planner, activity, settings |
 | `src/ui/` | Shared parts: icons, illustrations, messages, live queries |
 | `src/app/` | Start, routes, navigation, styles |
 | `reader/index.html` | Crumbs Reader. Runs as a private Claude artifact, not in the app. After a change, update the artifact too |

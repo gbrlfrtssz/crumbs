@@ -1,0 +1,55 @@
+import { expect, test } from '@playwright/test'
+import { importRecipe, LOAF, watch } from './helpers'
+
+let done: () => void
+test.beforeEach(({ page }) => { done = watch(page) })
+test.afterEach(() => done())
+
+test('scales with a lock, keeps the amounts for the bake and saves a version', async ({ page }) => {
+  await importRecipe(page, LOAF)
+  await page.getByRole('link', { name: 'Scale' }).click()
+  const box = (name: string) => page.getByLabel(`${name}, g`, { exact: true })
+  await page.getByRole('button', { name: 'Lock active starter' }).click()
+  await page.getByRole('button', { name: '2×' }).click()
+  await expect(box('bread flour')).toHaveValue('1000')
+  await expect(box('active starter')).toHaveValue('100')
+  await expect(page.getByText('Less starter for the flour')).toBeVisible()
+  await page.getByLabel('Weight of everything').fill('90')
+  await page.getByLabel('Weight of everything').blur()
+  await expect(page.getByText('The locked amounts do not allow that size')).toBeVisible()
+  await page.getByRole('button', { name: 'Lock active starter' }).click()
+  await box('bread flour').fill('320')
+  await expect(box('water')).toHaveValue('224')
+  await page.getByLabel('Number of loaves').fill('3')
+  await expect(box('bread flour')).toHaveValue('480')
+  await page.getByLabel('Target hydration').fill('80')
+  await expect(page.locator('.cmp')).toContainText('80.0%')
+  await page.getByRole('button', { name: 'Reset' }).click()
+  await expect(box('bread flour')).toHaveValue('500')
+
+  await page.getByRole('button', { name: '2×' }).click()
+  await page.getByRole('button', { name: 'Use for this bake' }).click()
+  await expect(page.getByText('Showing scaled amounts')).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('cell', { name: '1,000 g' })).toBeVisible()
+  await page.getByRole('button', { name: 'Use original amounts' }).click()
+  await expect(page.getByRole('cell', { name: '500 g' })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Scale' }).click()
+  await page.getByRole('button', { name: '3×' }).click()
+  await page.getByRole('button', { name: 'Save as new version' }).click()
+  await expect(page.getByText('Scaled to 3 loaves')).toBeVisible()
+  await page.getByRole('button', { name: 'View version 1' }).click()
+  await expect(page.getByRole('cell', { name: '500 g' })).toBeVisible()
+})
+
+test('shows ounces without changing what is stored', async ({ page }) => {
+  await importRecipe(page, LOAF)
+  const recipe = page.url()
+  await page.goto('./#about')
+  await page.getByLabel('Show weights in').selectOption('imperial')
+  await page.goto(recipe)
+  await expect(page.getByRole('cell', { name: '1 lb 1.6 oz' })).toBeVisible()
+  await page.getByRole('link', { name: 'Edit' }).click()
+  await expect(page.getByLabel('Grams for ingredient 1')).toHaveValue('500')
+})

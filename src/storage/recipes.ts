@@ -4,7 +4,8 @@ import {
   contentSchema, importSourceSchema, newId, nowIso, recipeSchema, versionSchema,
   type ImportSource, type LibraryItem, type Media, type Recipe, type RecipeContent, type RecipeDraft, type RecipeMeta, type RecipeVersion,
 } from '../models/recipe'
-import { audit, requireSettings, type CrumbsDatabase } from './database'
+import type { ScaleState } from '../domain/scaling'
+import { audit, requireSettings, type CrumbsDatabase, type SavedScale } from './database'
 
 const OWNER = 'local'
 
@@ -70,7 +71,7 @@ export class RecipeRepository {
         await auditLog.add(audit('recipe.versionSaved', id, note || `Version ${newVersion}`))
       }
       await this.change(found.recipe, { ...meta, currentVersionId }, deviceId)
-      await drafts.delete(id)
+      await drafts.bulkDelete(newVersion ? [id, `scale:${id}`] : [id])
       return { newVersion }
     })
   }
@@ -106,6 +107,16 @@ export class RecipeRepository {
   async getDraft(id: string) { return (await this.db.drafts.get(id)) as RecipeDraft | undefined }
   async getImport() { return (await this.db.drafts.get(IMPORT_DRAFT_ID)) as ImportDraft | undefined }
   async putImport(draft: ImportDraft) { await this.db.drafts.put(draft) }
+  /** The amounts chosen for the next bake. They only apply to the version they were made for. */
+  async getScale(recipeId: string, versionId: string): Promise<ScaleState | null> {
+    const saved = (await this.db.drafts.get(`scale:${recipeId}`)) as SavedScale | undefined
+    return saved?.versionId === versionId ? saved.state : null
+  }
+  async putScale(recipeId: string, versionId: string, state: ScaleState) {
+    const saved: SavedScale = { id: `scale:${recipeId}`, versionId, state }
+    await this.db.drafts.put(saved)
+  }
+  clearScale(recipeId: string) { return this.db.drafts.delete(`scale:${recipeId}`) }
   async putDraft(draft: RecipeDraft) { await this.db.drafts.put({ ...draft, updatedAt: nowIso() }) }
   deleteDraft(id: string) { return this.db.drafts.delete(id) }
 

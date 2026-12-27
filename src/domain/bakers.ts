@@ -6,6 +6,8 @@ type Weighed = Pick<Ingredient, 'grams' | 'kind' | 'starterHydration'> & Partial
 
 /** Typical water share by weight. Results that use them are marked as estimated. */
 export const TYPICAL_WATER = { milk: 0.87, egg: 0.75 } as const
+/** One large egg without its shell. */
+export const EGG_GRAMS = 50
 export const DEFAULT_STARTER_HYDRATION = 100
 
 export interface DoughSummary {

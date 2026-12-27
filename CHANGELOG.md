@@ -2,6 +2,19 @@
 
 Crumbs uses [Semantic Versioning](https://semver.org). `VERSION` is the single source for the number.
 
+## [0.3.0] - 2026-12-27
+
+Phase 1, Block 3: Recipe Scaling.
+
+### Added
+
+- Scale by number of pieces, weight of each, weight of everything, or the weight of any one ingredient.
+- Locks that keep an ingredient fixed, and a target hydration that only changes the water.
+- Rounding to 0.1, 1 or 5 g. Weights under 10 g always keep one decimal.
+- Notes on what changed: hydration, starter, yeast, salt, piece weight and eggs that are not whole.
+- "Use for this bake" keeps the amounts without touching the recipe. "Save as new version" keeps them for good.
+- Weights can be shown in ounces and pounds. Recipes stay stored in grams.
+
 ## [0.2.0] - 2026-12-27
 
 Phase 1, Block 2: Recipe Import.

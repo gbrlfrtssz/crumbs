@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatDateTime } from '../../domain/format'
 import { askProtection, isInstalled, isProtected, saveFile } from '../../integrations/files'
+import type { Units } from '../../domain/units'
 import { nowIso } from '../../models/recipe'
 import { db, recovery } from '../../storage'
 import { createBackup, inspectBackup, readLibrary, replaceLibrary } from '../../storage/backup'
@@ -52,7 +53,10 @@ export function Settings() {
   return <div className="stackgap">
     <h1>Settings</h1>
     <section className="panel"><h2>About Crumbs</h2>
-      <dl><dt>Version</dt><dd>v{__APP_VERSION__}</dd><dt>Measurements</dt><dd>Metric, by weight</dd></dl></section>
+      <dl><dt>Version</dt><dd>v{__APP_VERSION__}</dd></dl>
+      <label style={{ marginTop: 16, maxWidth: 300 }}>Show weights in<select value={settings?.units ?? 'metric'} onChange={event => attempt(() => db.settings.update('local', { units: event.target.value as Units }))}>
+        <option value="metric">Grams</option><option value="imperial">Ounces and pounds</option></select></label>
+      <p className="small soft" style={{ marginTop: 8 }}>Recipes are always stored and typed in grams. Ounces are shown when you read or scale one.</p></section>
     <section className="panel"><h2>Backup file</h2>
       <p style={{ margin: '8px 0 14px' }}>Holds every recipe, version, photo and import source. Keep it in iCloud or on your computer. It is also how you move your library to another device.</p>
       <p className="soft small" style={{ marginBottom: 14 }}>{settings?.lastBackupAt ? `Last backup: ${formatDateTime(settings.lastBackupAt)}` : 'No backup file yet.'}</p>

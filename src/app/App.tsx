@@ -8,6 +8,7 @@ import { Planner } from '../features/planner/Planner'
 import { RecipeDetail } from '../features/recipes/RecipeDetail'
 import { RecipeEditor } from '../features/recipes/RecipeEditor'
 import { RecipeList } from '../features/recipes/RecipeList'
+import { ScaleRecipe } from '../features/scaling/ScaleRecipe'
 import { Settings } from '../features/settings/Settings'
 import { Starters } from '../features/starters/Starters'
 import { db } from '../storage'
@@ -18,9 +19,10 @@ import { Icon } from '../ui/Icon'
 const NAV = [['home', 'Home'], ['recipes', 'Recipes'], ['starters', 'Starters'], ['planner', 'Planner'], ['activity', 'Activity']] as const
 
 function screen(route: string): [section: string, view: ReactNode] {
-  const [, action, id] = /^(recipe|edit)-([0-9a-f-]{36})$/.exec(route) ?? []
+  const [, action, id] = /^(recipe|edit|scale)-([0-9a-f-]{36})$/.exec(route) ?? []
   if (action === 'recipe') return ['recipes', <RecipeDetail key={id} id={id!} />]
   if (action === 'edit') return ['recipes', <RecipeEditor key={id} id={id!} />]
+  if (action === 'scale') return ['recipes', <ScaleRecipe key={id} id={id!} />]
   switch (route) {
     case 'new-recipe': return ['recipes', <RecipeEditor key="new" id={null} />]
     case 'add-recipe': return ['recipes', <AddRecipe />]

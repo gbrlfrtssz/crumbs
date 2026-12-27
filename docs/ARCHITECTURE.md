@@ -28,6 +28,10 @@ Crumbs Reader starts its result with `[Crumbs Reader: photo]` or `[Crumbs Reader
 
 `parse-ingredient` was tested and not used: it does not read amounts at the end of a line, two-unit amounts or Portuguese.
 
+## Scaling
+
+A scale is a small record: factor, pieces, locks, target hydration and rounding. The amounts are calculated from the version each time, so there is no second copy to go wrong. "Use for this bake" stores that record beside the drafts, tied to one version. A new version drops it.
+
 ## Offline and updates
 
 The service worker stores the whole app. A new release waits until the user taps Update. Drafts are written on every change, so the reload loses nothing.

@@ -28,6 +28,7 @@ Technical values say whether they are measured, confirmed, estimated, suggested 
 | Recipe library, manual creation, organisation, images | Done in 0.1.0 |
 | Original recipe preserved, versions kept | Done in 0.1.0. Side-by-side comparison is Phase 3 |
 | Import from text, PDF, photo and AI, with review | Done in 0.2.0. Links are planned for 0.2.1 |
-| Scaling, starters, Cooking Mode | Phase 1, blocks 3 to 5 |
+| Scaling, locks, hydration target, imperial display | Done in 0.3.0 |
+| Starters, Cooking Mode | Phase 1, blocks 4 and 5 |
 | Planner, assistant, ingredient database, equipment, baking history | Phase 2 |
 | Baking profile, analysis, cloud sync, smart notifications | Phase 3 |

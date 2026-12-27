@@ -1,16 +1,21 @@
 import { Fragment, useRef, useState } from 'react'
 import { bakersPercent, summarise } from '../../domain/bakers'
-import { formatDate, formatGrams, formatMinutes } from '../../domain/format'
+import { formatDate, formatMinutes } from '../../domain/format'
+import { scaleIngredients, writeYield } from '../../domain/scaling'
+import { formatWeight } from '../../domain/units'
 import { preparePhoto } from '../../integrations/photo'
 import { IMPORT_ORIGINS } from '../../models/recipe'
 import { recipes } from '../../storage'
 import { ask, attempt, notify } from '../../ui/feedback'
-import { go, useLive } from '../../ui/hooks'
+import { go, useLive, useUnits } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { RecipeImage } from '../../ui/RecipeImage'
 
 export function RecipeDetail({ id }: { id: string }) {
   const found = useLive(() => recipes.get(id), [id])
+  const units = useUnits()
+  const currentVersion = found?.version.id
+  const scale = useLive(async () => currentVersion ? recipes.getScale(id, currentVersion) : null, [id, currentVersion])
   const [viewing, setViewing] = useState<string | null>(null)
   const source = useLive(async () => (await recipes.source(id)) ?? null, [id])
   const [busy, setBusy] = useState(false)
@@ -22,7 +27,11 @@ export function RecipeDetail({ id }: { id: string }) {
 
   const { recipe, versions } = found
   const version = versions.find(item => item.id === viewing) ?? found.version
-  const { content } = version
+  // Chosen amounts only show on the version they were made for.
+  const active = version.id === found.version.id ? scale : null
+  const content = active
+    ? { ...version.content, ingredients: scaleIngredients(version.content, active), yieldText: writeYield(version.content.yieldText, active.pieces) }
+    : version.content
   const dough = summarise(content.ingredients)
   const sweets = recipe.category === 'Sweets'
   const view = (versionId: string | null) => { setViewing(versionId); scrollTo(0, 0) }
@@ -56,7 +65,7 @@ export function RecipeDetail({ id }: { id: string }) {
     ...(sweets || dough.hydration === null ? [] : [[
       `${dough.estimated ? '~' : ''}${dough.hydration.toFixed(1)}%`, dough.estimated ? 'Hydration, estimated' : 'Hydration',
     ] as [string, string]]),
-    [`${dough.approximate ? '~' : ''}${formatGrams(dough.total)} g`, sweets ? 'Total weight' : 'Dough weight'],
+    [`${dough.approximate ? '~' : ''}${formatWeight(dough.total, units)}`, sweets ? 'Total weight' : 'Dough weight'],
     [content.yieldText || 'Not set', 'Makes'],
     [content.difficulty, 'Difficulty'],
   ]
@@ -76,6 +85,7 @@ export function RecipeDetail({ id }: { id: string }) {
         {recipe.tags.length > 0 && <div className="row">{recipe.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div>}
         <div className="row">
           <a className="btn main" href={`#edit-${id}`}><Icon name="edit" />Edit</a>
+          <a className="btn" href={`#scale-${id}`}><Icon name="scale" />Scale</a>
           <button className="btn" data-fav aria-pressed={recipe.favourite} onClick={() => attempt(() => recipes.setFavourite(id, !recipe.favourite))}>
             <Icon name="star" />Favourite
           </button>
@@ -88,6 +98,9 @@ export function RecipeDetail({ id }: { id: string }) {
         </div>
       </div>
     </section>
+    {active && <div className="notice"><span>Showing scaled amounts: <strong>{content.yieldText}, {formatWeight(dough.total, units)}</strong>. The recipe has not changed.</span>
+      <span className="row"><a className="btn" href={`#scale-${id}`}>Change</a>
+        <button className="btn" onClick={() => attempt(async () => { await recipes.clearScale(id); notify('Back to the original amounts.', { label: 'Undo', run: () => recipes.putScale(id, version.id, active) }) })}>Use original amounts</button></span></div>}
     <section className="facts" aria-label="Technical summary">{facts.map(([value, label]) => <div key={label}><b>{value}</b><small>{label}</small></div>)}</section>
     <div className="two">
       <section>
@@ -101,12 +114,12 @@ export function RecipeDetail({ id }: { id: string }) {
               {item.kind === 'starter' && <><br /><span className="small soft">{item.starterHydration ?? 100}% hydration</span></>}
               {item.originalText && <><br /><span className="small soft">Original: {item.originalText}</span></>}
             </td>
-            <td>{item.grams === null ? 'As needed' : `${item.conversion === 'approximate' ? '~' : ''}${formatGrams(item.grams)} g`}</td>
+            <td>{item.grams === null ? 'As needed' : `${item.conversion === 'approximate' ? '~' : ''}${formatWeight(item.grams, units)}`}</td>
             {dough.flour > 0 && <td>{item.grams !== null && `${bakersPercent(item.grams, dough.flour)!.toFixed(1)}%`}</td>}
           </tr></Fragment>)}</tbody>
         </table>
         {dough.flour > 0 && <p className="small soft" style={{ marginTop: 12 }}>
-          Percentages use {formatGrams(dough.flour)} g of total flour{dough.hasStarter && ', including the flour inside the starter'}.
+          Percentages use {formatWeight(dough.flour, units)} of total flour{dough.hasStarter && ', including the flour inside the starter'}.
           {dough.typicalWater && !sweets && ' Hydration counts the water in milk and eggs, using typical values.'}
           {dough.approximate && ' Weights marked ~ were converted from cups, spoons or counts.'}
         </p>}

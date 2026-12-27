@@ -1,5 +1,7 @@
 import { liveQuery } from 'dexie'
 import { useEffect, useState } from 'react'
+import type { Units } from '../domain/units'
+import { db } from '../storage'
 
 /** Reads from the local database and follows every later change. */
 export function useLive<T>(read: () => Promise<T>, deps: readonly unknown[]): T | undefined {
@@ -15,6 +17,8 @@ export function useLive<T>(read: () => Promise<T>, deps: readonly unknown[]): T 
   if (state.error) throw state.error
   return state.value
 }
+
+export const useUnits = (): Units => useLive(async () => (await db.settings.get('local'))?.units ?? 'metric', []) ?? 'metric'
 
 const current = () => location.hash.slice(1) || 'home'
 export function useRoute() {

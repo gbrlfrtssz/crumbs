@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { Units } from '../domain/units'
 
 export const CATEGORIES = ['Sourdough', 'Flatbread', 'Pizza', 'Rolls & bagels', 'Enriched', 'Sweets'] as const
 export const DIFFICULTIES = ['Easy', 'Medium', 'Hard'] as const
@@ -111,7 +112,7 @@ export interface RecipeDraft {
 }
 
 export interface Settings {
-  id: 'local'; deviceId: string; appVersion: string; units: 'metric'
+  id: 'local'; deviceId: string; appVersion: string; units: Units
   sidebarCollapsed: boolean; lastBackupAt: string | null; createdAt: string
 }
 

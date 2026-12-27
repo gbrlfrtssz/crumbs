@@ -1,10 +1,14 @@
-import Dexie, { type EntityTable } from 'dexie'
+import Dexie, { type EntityTable, type Table } from 'dexie'
 import type { ImportDraft } from '../domain/importReview'
+import type { ScaleState } from '../domain/scaling'
 import {
   newId, nowIso, type AuditEntry, type ImportSource, type Media, type Recipe, type RecipeDraft, type RecipeVersion, type Settings,
 } from '../models/recipe'
 
 export const SCHEMA_VERSION = 1
+
+/** Amounts kept for the next bake. Temporary, so it lives with the drafts. */
+export interface SavedScale { id: `scale:${string}`; versionId: string; state: ScaleState }
 
 /** Only a restore the user confirmed may replace stored versions. */
 const replacing = new WeakSet<CrumbsDatabase>()
@@ -15,7 +19,7 @@ export class CrumbsDatabase extends Dexie {
   media!: EntityTable<Media, 'id'>
   auditLog!: EntityTable<AuditEntry, 'id'>
   importSources!: EntityTable<ImportSource, 'id'>
-  drafts!: EntityTable<RecipeDraft | ImportDraft, 'id'>
+  drafts!: Table<RecipeDraft | ImportDraft | SavedScale, string>
   settings!: EntityTable<Settings, 'id'>
 
   constructor(name = 'crumbs') {

@@ -9,7 +9,7 @@ Database `crumbs`, structure version 1. Validation lives in `src/models/recipe.t
 | `importSources` | `id`, `recipeId` | Source text word for word, origin, cup size, warnings | Never updated or deleted |
 | `media` | `id` | Photos as JPEG bytes, at most 1600 px | Removed only when no recipe and no recovery point uses them |
 | `auditLog` | `id`, `at`, `entityId` | What changed, when, who and why | Only grows |
-| `drafts` | `id` | Unsaved form text, one per recipe plus `new`, and `import` for an unfinished review | Removed on save or discard. Not in backups |
+| `drafts` | `id` | Unsaved form text, one per recipe plus `new`, `import` for an unfinished review, and `scale:<recipe id>` for amounts chosen for the next bake | Removed on save or discard. Not in backups |
 | `settings` | `id` | One record, `local`: device id, app version, units, last backup | Stays with the device |
 
 The title lives in the version, so a renamed recipe keeps its first name in the original.
