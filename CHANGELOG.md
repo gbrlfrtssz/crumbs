@@ -2,6 +2,17 @@
 
 Crumbs uses [Semantic Versioning](https://semver.org). `VERSION` is the single source for the number.
 
+## [0.14.0] - 2026-12-27
+
+Phase 3: Smart Notifications
+
+### Added
+
+- Notices for starters, fermentation, cooking, planner and insights, on Home and on their own screen.
+- Each category can be switched off and has its own priority and repeat time. Any notice can be snoozed or dismissed.
+- Quiet hours, and how early to be told about a plan.
+- Optional system notifications while Crumbs is open. Each one is shown once.
+
 ## [0.13.0] - 2026-12-27
 
 Phase 3: Personalised learning

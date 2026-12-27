@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { NoticeSettings } from '../domain/notices'
 import type { Units } from '../domain/units'
 
 export const CATEGORIES = ['Sourdough', 'Flatbread', 'Pizza', 'Rolls & bagels', 'Enriched', 'Sweets'] as const
@@ -122,6 +123,7 @@ export interface Settings {
   askMode?: 'expert' | 'child'
   /** Use past bakes to estimate step times. On when missing. */
   learn?: boolean
+  notices?: NoticeSettings
 }
 
 export const newId = () => crypto.randomUUID()

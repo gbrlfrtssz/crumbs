@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable, type Table } from 'dexie'
 import type { ImportDraft } from '../domain/importReview'
+import type { NoticeState } from '../domain/notices'
 import type { ScaleState } from '../domain/scaling'
 import {
   newId, nowIso, type AuditEntry, type ImportSource, type Media, type Recipe, type RecipeDraft, type RecipeVersion, type Settings,
@@ -7,6 +8,7 @@ import {
 import type { Plan } from '../models/plan'
 import type { Equipment, PantryItem } from '../models/kitchen'
 import type { Bake, Timer } from '../models/bake'
+import type { SyncRow } from './sync'
 import type { Feeding, Observation, Starter } from '../models/starter'
 
 export const SCHEMA_VERSION = 2
@@ -14,7 +16,7 @@ export const SCHEMA_VERSION = 2
 /** Amounts kept for the next bake. Temporary, so it lives with the drafts. */
 export interface SavedScale { id: `scale:${string}`; versionId: string; state: ScaleState }
 
-/** Only a restore the user confirmed may replace stored versions. */
+/** Only a restore the user confirmed, or a sync, may replace stored versions. */
 const replacing = new WeakSet<CrumbsDatabase>()
 
 export class CrumbsDatabase extends Dexie {
@@ -31,6 +33,8 @@ export class CrumbsDatabase extends Dexie {
   plans!: Table<Plan, string>
   pantry!: Table<PantryItem, string>
   equipment!: Table<Equipment, string>
+  notices!: Table<NoticeState, string>
+  sync!: Table<SyncRow, string>
   drafts!: Table<RecipeDraft | ImportDraft | SavedScale, string>
   settings!: EntityTable<Settings, 'id'>
 
@@ -63,7 +67,7 @@ export class CrumbsDatabase extends Dexie {
       [this.recipeVersions, 'Recipe versions'], [this.importSources, 'Import sources'], [this.feedings, 'Feedings'], [this.observations, 'Observations'],
     ]
     for (const [table, label] of permanent) {
-      table.hook('updating', () => { throw new Error(`${label} are immutable. Save a new record instead.`) })
+      table.hook('updating', () => { if (!replacing.has(this)) throw new Error(`${label} are immutable. Save a new record instead.`) })
       table.hook('deleting', () => { if (!replacing.has(this)) throw new Error(`${label} cannot be deleted.`) })
     }
   }

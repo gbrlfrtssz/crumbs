@@ -10,7 +10,7 @@ import { ask, attempt, notify } from '../../ui/feedback'
 import { go, useLive } from '../../ui/hooks'
 
 const REASONS: Record<RecoveryReason, string> = {
-  daily: 'Daily copy', 'before-update': 'Before an update', 'before-restore': 'Before a restore',
+  daily: 'Daily copy', 'before-update': 'Before an update', 'before-restore': 'Before a restore', 'before-sync': 'Before a sync',
 }
 const count = (n: number) => `${n} ${n === 1 ? 'recipe' : 'recipes'}`
 
@@ -57,6 +57,7 @@ export function Settings() {
       <label style={{ marginTop: 16, maxWidth: 300 }}>Show weights in<select value={settings?.units ?? 'metric'} onChange={event => attempt(() => db.settings.update('local', { units: event.target.value as Units }))}>
         <option value="metric">Grams</option><option value="imperial">Ounces and pounds</option></select></label>
       <p className="small soft" style={{ marginTop: 8 }}>Recipes are always stored and typed in grams. Ounces are shown when you read or scale one.</p></section>
+    <section className="panel"><h2>Sync between devices</h2><p style={{ margin: '8px 0 14px' }}>Keeps this library the same on your phone and computer, through a private GitHub repository of yours.</p><a className="btn" href="#sync">Set up sync</a></section>
     <section className="panel"><h2>Backup file</h2>
       <p style={{ margin: '8px 0 14px' }}>Holds everything: recipes, versions, photos, import sources, starters and bakes. Keep it in iCloud or on your computer. It is also how you move your library to another device.</p>
       <p className="soft small" style={{ marginBottom: 14 }}>{settings?.lastBackupAt ? `Last backup: ${formatDateTime(settings.lastBackupAt)}` : 'No backup file yet.'}</p>

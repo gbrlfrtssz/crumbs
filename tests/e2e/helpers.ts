@@ -1,10 +1,10 @@
 import { expect, type Page } from '@playwright/test'
 
 /** Fails a test when the page logs an error, even if every step passed. */
-export function watch(page: Page) {
+export function watch(page: Page, expected?: RegExp) {
   const problems: string[] = []
   page.on('pageerror', error => problems.push(error.message))
-  page.on('console', message => { if (message.type() === 'error') problems.push(message.text()) })
+  page.on('console', message => { if (message.type() === 'error' && !expected?.test(message.text())) problems.push(message.text()) })
   return () => expect(problems).toEqual([])
 }
 export async function importRecipe(page: Page, text: string) {

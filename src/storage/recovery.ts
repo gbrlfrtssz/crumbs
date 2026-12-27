@@ -6,7 +6,7 @@ import { checkLibrary, LIBRARY_TABLES, librarySchema, photosIn, readLibrary, rep
 import { defaultSettings, SCHEMA_VERSION, type CrumbsDatabase } from './database'
 
 export const KEEP_POINTS = 7
-export type RecoveryReason = 'daily' | 'before-update' | 'before-restore'
+export type RecoveryReason = 'daily' | 'before-update' | 'before-restore' | 'before-sync'
 export interface RecoveryPoint { id: string; at: string; day: string; reason: RecoveryReason; recipes: number; library: LibraryData }
 
 export class RecoveryDatabase extends Dexie {
@@ -23,6 +23,8 @@ const localDay = (date = new Date()) => [date.getFullYear(), date.getMonth() + 1
 export async function addPoint(recovery: RecoveryDatabase, library: LibraryData, reason: RecoveryReason) {
   if (!library.recipes.length && !library.starters.length) return
   await recovery.transaction('rw', recovery.points, async () => {
+    // One a day is enough before syncs, or they would push out every older point.
+    if (reason === 'before-sync' && await recovery.points.filter(point => point.reason === reason && point.day === localDay()).count()) return
     await recovery.points.add({ id: newId(), at: nowIso(), day: localDay(), reason, recipes: library.recipes.length, library })
     const old = await recovery.points.orderBy('at').reverse().offset(KEEP_POINTS).primaryKeys()
     await recovery.points.bulkDelete(old)

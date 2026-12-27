@@ -13,12 +13,12 @@ export const BACKUP_FORMAT = 8
 export const BACKUP_LIMIT = 100 * 1024 * 1024
 const PHOTO_LIMIT = 5 * 1024 * 1024
 
-const photoSchema = z.object({
+export const photoInfoSchema = z.object({
   id: z.uuid(), kind: z.literal('photo'), mime: z.literal('image/jpeg'),
   width: z.number().int().min(1).max(1600), height: z.number().int().min(1).max(1600),
   bytes: z.number().int().min(1).max(PHOTO_LIMIT), createdAt: z.iso.datetime(),
-  base64: z.string().max(Math.ceil(PHOTO_LIMIT / 3) * 4),
 }).strict()
+const photoSchema = photoInfoSchema.extend({ base64: z.string().max(Math.ceil(PHOTO_LIMIT / 3) * 4) })
 
 export const librarySchema = z.object({
   recipes: z.array(recipeSchema).max(10_000),

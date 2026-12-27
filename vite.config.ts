@@ -26,7 +26,9 @@ export default defineConfig({
       workbox: {
         // Other projects share the github.io address, so caches carry the app name.
         cacheId: 'crumbs',
+        importScripts: ['notify-sw.js'],
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
+        globIgnores: ['notify-sw.js'],
         // The PDF reader is about 1.3 MB and must work offline too.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: 'index.html',

@@ -10,6 +10,8 @@ import { TimerCenter } from '../features/cooking/TimerCenter'
 import { AddRecipe } from '../features/import/AddRecipe'
 import { ImportReview } from '../features/import/ImportReview'
 import { ImportText } from '../features/import/ImportText'
+import { Notices } from '../features/notices/Notices'
+import { useAnnouncer, useNotices } from '../features/notices/useNotices'
 import { EquipmentForm, Kitchen } from '../features/kitchen/Kitchen'
 import { Pantry, PantryForm } from '../features/kitchen/Pantry'
 import { PlanDetail } from '../features/planner/PlanDetail'
@@ -19,6 +21,8 @@ import { RecipeDetail } from '../features/recipes/RecipeDetail'
 import { RecipeEditor } from '../features/recipes/RecipeEditor'
 import { RecipeList } from '../features/recipes/RecipeList'
 import { ScaleRecipe } from '../features/scaling/ScaleRecipe'
+import { SyncPage } from '../features/settings/SyncPage'
+import { useAutoSync } from '../features/settings/useAutoSync'
 import { Settings } from '../features/settings/Settings'
 import { FeedForm } from '../features/starters/FeedForm'
 import { StarterDetail } from '../features/starters/StarterDetail'
@@ -70,6 +74,7 @@ function screen(route: string): [section: string, view: ReactNode] {
     case 'planner': return ['planner', <Planner />]
     case 'profile': return ['activity', <ProfilePage />]
     case 'activity': return ['activity', <Activity />]
+    case 'sync': return ['about', <SyncPage />]
     case 'about': return ['about', <Settings />]
     default: return ['home', <Home />]
   }
@@ -97,16 +102,21 @@ export function App() {
   // A new feeding, a marked peak or a new plan moves the estimates of open plans.
   const signs = useLive(async () => (await Promise.all([db.feedings.count(), db.observations.count(), db.plans.count()])).join(), [])
   useEffect(() => { if (signs) void attempt(() => plans.refresh()) }, [signs])
-  const [section, view] = screen(route)
+  const { shown, now } = useNotices()
+  useAnnouncer(shown, now)
+  useAutoSync()
+  const [section, view] = route === 'notices' ? ['notices', <Notices shown={shown} />] : screen(route)
+  const bell = shown.length ? `Notices, ${shown.length} new` : 'Notices'
   const slim = settings?.sidebarCollapsed ?? false
   return <>
     <a className="skip btn" href="#main" onClick={event => { event.preventDefault(); main.current?.focus() }}>Skip to content</a>
     <div className={slim ? 'shell slim' : 'shell'}>
-      <div className="phonebar"><span>Crumbs</span><a href="#about">Settings, v{__APP_VERSION__}</a></div>
+      <div className="phonebar"><span>Crumbs</span><span className="row" style={{ gap: 16 }}><a href="#notices" aria-label={bell}><Icon name="bell" />{shown.length > 0 && <b className="count">{shown.length}</b>}</a><a href="#about">Settings, v{__APP_VERSION__}</a></span></div>
       <nav aria-label="Main">
         <div className="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 19C3 10 9 6 16 6s13 4 13 13c0 5-6 7-13 7S3 24 3 19z" fill="#f6cf65" /><path d="M9 19c3-6 8-8 14-8M14 22c2-4 5-6 10-6" fill="none" stroke="#5a1a2b" strokeWidth="2.4" strokeLinecap="round" /></svg><span>Crumbs</span></div>
         {NAV.map(([key, label]) => <a key={key} href={`#${key}`} aria-label={label} aria-current={section === key ? 'page' : undefined}><Icon name={key} /><span>{label}</span></a>)}
         <div className="foot">
+          <a href="#notices" aria-label={bell} aria-current={section === 'notices' ? 'page' : undefined}><Icon name="bell" /><span>Notices</span>{shown.length > 0 && <b className="count">{shown.length}</b>}</a>
           <a href="#about" aria-label="Settings" aria-current={section === 'about' ? 'page' : undefined}><Icon name="about" /><span>Settings</span></a>
           <button className="fold" aria-label={slim ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => db.settings.update('local', { sidebarCollapsed: !slim })}><Icon name="fold" /><span>Collapse</span></button>
           <div className="ver">v{__APP_VERSION__}</div>
