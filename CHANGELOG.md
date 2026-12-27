@@ -2,6 +2,18 @@
 
 Crumbs uses [Semantic Versioning](https://semver.org). `VERSION` is the single source for the number.
 
+## [0.9.0] - 2026-12-27
+
+Phase 2: Baking History
+
+### Added
+
+- Marks for crust, texture, flavour, structure, fermentation and appearance, all optional.
+- What worked, what did not and what to change next time. That wish shows on the recipe before the next bake.
+- Up to six photos for each bake.
+- Activity can be searched and filtered, and two bakes compared side by side.
+- Backup format 7.
+
 ## [0.8.0] - 2026-12-27
 
 Phase 2: Kitchen Profile

@@ -1,5 +1,5 @@
 import { adjustStep, stepMinutes, type DoughSigns } from '../domain/cooking'
-import { bakeSchema, type Bake, type Timer } from '../models/bake'
+import { bakeSchema, MORE_PHOTOS, type Bake, type Timer } from '../models/bake'
 import { contentSchema, newId, nowIso, type Category, type Media, type RecipeContent } from '../models/recipe'
 import { observationSchema, type Observation } from '../models/starter'
 import { audit, requireSettings, type CrumbsDatabase } from './database'
@@ -97,13 +97,22 @@ export class BakeRepository {
   setEquipment(id: string, toolId: string, used: boolean) {
     return this.edit(id, async bake => ({ equipment: [...(bake.equipment ?? []).filter(item => item !== toolId), ...(used ? [toolId] : [])] }))
   }
-  saveResult(id: string, result: Pick<Bake, 'rating' | 'result'>) { return this.edit(id, async () => result) }
+  saveResult(id: string, result: Pick<Bake, 'rating' | 'result' | 'review'>) { return this.edit(id, async () => result) }
   setPhoto(id: string, photo: Media | string | null) {
     return this.edit(id, async () => {
       if (photo && typeof photo === 'object') await this.db.media.add(photo)
       return { photoId: photo && typeof photo === 'object' ? photo.id : photo }
     })
   }
+
+  addPhoto(id: string, photo: Media) {
+    return this.edit(id, async bake => {
+      if ((bake.morePhotos?.length ?? 0) >= MORE_PHOTOS) throw new Error(`A bake keeps up to ${MORE_PHOTOS + 1} photos.`)
+      await this.db.media.add(photo)
+      return { morePhotos: [...(bake.morePhotos ?? []), photo.id] }
+    })
+  }
+  setMorePhotos(id: string, morePhotos: string[]) { return this.edit(id, async () => ({ morePhotos })) }
 
   allTimers() { return this.db.timers.toArray() }
   addTimer(bakeId: string, stepId: string, label: string, minutes: number) {

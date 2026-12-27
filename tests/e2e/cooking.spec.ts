@@ -46,7 +46,7 @@ test('bakes from the first step to the result', async ({ page }) => {
 
   await expect(page.getByText('Finished bake')).toBeVisible()
   await page.locator('.stars label').nth(3).click()
-  await page.getByLabel('Notes for next time').fill('Longer proof')
+  await page.getByLabel('Comments').fill('Longer proof')
   await page.getByRole('button', { name: 'Save result' }).click()
   await expect(page.getByText('Result saved.')).toBeVisible()
   await page.goto(recipe)

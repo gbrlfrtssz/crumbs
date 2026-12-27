@@ -1,6 +1,7 @@
 import { Fragment, useRef, useState } from 'react'
 import { bakersPercent, summarise } from '../../domain/bakers'
 import { formatDate, formatMinutes } from '../../domain/format'
+import { nextTime } from '../../domain/history'
 import { kitchenNotes } from '../../domain/kitchen'
 import { scaledContent } from '../../domain/scaling'
 import { formatWeight } from '../../domain/units'
@@ -41,6 +42,7 @@ export function RecipeDetail({ id }: { id: string }) {
   const view = (versionId: string | null) => { setViewing(versionId); scrollTo(0, 0) }
 
   const notes = kitchenNotes(content, tools ?? [])
+  const wish = nextTime(history ?? [])
   const running = history?.find(bake => bake.status === 'active')
   const startBake = async () => {
     setBusy(true)
@@ -100,6 +102,7 @@ export function RecipeDetail({ id }: { id: string }) {
           <a className="btn" href={`#edit-${id}`}><Icon name="edit" />Edit</a>
           <a className="btn" href={`#scale-${id}`}><Icon name="scale" />Scale</a>
           <a className="btn" href={`#new-plan-${id}`}><Icon name="planner" />Plan</a>
+          <a className="btn" href={`#ask-${id}`}><Icon name="spark" />Ask Crumbs</a>
           <button className="btn" data-fav aria-pressed={recipe.favourite} onClick={() => attempt(() => recipes.setFavourite(id, !recipe.favourite))}>
             <Icon name="star" />Favourite
           </button>
@@ -115,6 +118,7 @@ export function RecipeDetail({ id }: { id: string }) {
     {active && <div className="notice"><span>Showing scaled amounts: <strong>{content.yieldText}, {formatWeight(dough.total, units)}</strong>. The recipe has not changed.</span>
       <span className="row"><a className="btn" href={`#scale-${id}`}>Change</a>
         <button className="btn" onClick={() => attempt(async () => { await recipes.clearScale(id); notify('Back to the original amounts.', { label: 'Undo', run: () => recipes.putScale(id, version.id, active) }) })}>Use original amounts</button></span></div>}
+    {wish && !running && <div className="notice"><span>From your last bake: <strong>{wish.review!.change}</strong></span><a className="btn" href={`#bake-${wish.id}`}>See that bake</a></div>}
     <section className="facts" aria-label="Technical summary">{facts.map(([value, label]) => <div key={label}><b>{value}</b><small>{label}</small></div>)}</section>
     <div className="two">
       <section>

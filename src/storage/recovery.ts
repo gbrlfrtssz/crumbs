@@ -67,7 +67,7 @@ export async function restorePoint(db: CrumbsDatabase, recovery: RecoveryDatabas
   await addPoint(recovery, await readLibrary(db), 'before-restore')
   const stored = new Set(await db.media.toCollection().primaryKeys())
   const present = <T extends { photoId: string | null }>(items: T[]) => items.map(item => item.photoId && !stored.has(item.photoId) ? { ...item, photoId: null } : item)
-  await replaceLibrary(db, { ...library, recipes: present(library.recipes), bakes: present(library.bakes) }, [], `Recovery point from ${point.at}`)
+  await replaceLibrary(db, { ...library, recipes: present(library.recipes), bakes: present(library.bakes).map(bake => bake.morePhotos ? { ...bake, morePhotos: bake.morePhotos.filter(photo => stored.has(photo)) } : bake) }, [], `Recovery point from ${point.at}`)
 }
 
 /** Removes photos that no recipe and no recovery point uses. */
@@ -76,7 +76,7 @@ export async function cleanPhotos(db: CrumbsDatabase, recovery: RecoveryDatabase
   // Points from older versions have no bakes.
   const kept = points.flatMap(point => photosIn({ ...point.library, bakes: point.library.bakes ?? [] }))
   await db.transaction('rw', [db.media, db.recipes, db.bakes], async () => {
-    const used = new Set<string | null>([...kept, ...(await db.recipes.toArray()).map(recipe => recipe.photoId), ...(await db.bakes.toArray()).map(bake => bake.photoId)])
+    const used = new Set<string | null>([...kept, ...(await db.recipes.toArray()).map(recipe => recipe.photoId), ...(await db.bakes.toArray()).flatMap(bake => [bake.photoId, ...(bake.morePhotos ?? [])])])
     await db.media.bulkDelete((await db.media.toCollection().primaryKeys()).filter(id => !used.has(id)))
   })
 }

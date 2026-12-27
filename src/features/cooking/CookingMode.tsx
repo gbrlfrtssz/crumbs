@@ -50,7 +50,7 @@ export function CookingMode({ bake, observations, timers }: { bake: Bake; observ
   const endOfStep = here.guessed ? null : here.end
 
   return <>
-    <div className="row between"><a className="btn" href={`#recipe-${bake.recipeId}`}><Icon name="back" />Recipe</a>
+    <div className="row between"><a className="btn" href={`#recipe-${bake.recipeId}`}><Icon name="back" />Recipe</a><a className="btn" href={`#ask-${bake.recipeId}`}><Icon name="spark" />Ask</a>
       <button className="btn bad" onClick={async () => { if (await ask('Stop this bake?', 'It stays in your history and you can continue it later. Its timers are removed.', 'Stop bake')) await run(() => bakes.stop(bake.id)) }}>Stop bake</button></div>
     <p className="soft" style={{ marginTop: 18 }}>{bake.content.title}{bake.scaled && `, ${bake.content.yieldText}`}</p>
     <h1>Step {bake.current + 1} of {bake.steps.length}</h1>

@@ -8,8 +8,8 @@ import { planSchema } from '../models/plan'
 import { feedingSchema, observationSchema, starterSchema } from '../models/starter'
 import { audit, whileReplacing, type CrumbsDatabase } from './database'
 
-/** 1: v0.1.0. 2: import sources, parts, as-needed amounts. 3: starters, feedings, observations. 4: bakes. 5: plans. 6: pantry, equipment. */
-export const BACKUP_FORMAT = 6
+/** 1: v0.1.0. 2: import sources, parts, as-needed amounts. 3: starters, feedings, observations. 4: bakes. 5: plans. 6: pantry, equipment. 7: detailed results. */
+export const BACKUP_FORMAT = 7
 export const BACKUP_LIMIT = 100 * 1024 * 1024
 const PHOTO_LIMIT = 5 * 1024 * 1024
 
@@ -37,7 +37,7 @@ export const librarySchema = z.object({
 export type LibraryData = z.infer<typeof librarySchema>
 /** Photos still in use by recipes and bakes. */
 export const photosIn = (library: LibraryData) =>
-  [...library.recipes, ...library.bakes].flatMap(item => item.photoId ?? [])
+  [...library.recipes.flatMap(item => item.photoId ?? []), ...library.bakes.flatMap(bake => [...(bake.photoId ? [bake.photoId] : []), ...(bake.morePhotos ?? [])])]
 /** Every table that is history. Settings, drafts and timers stay with the device. */
 export const LIBRARY_TABLES = Object.keys(librarySchema.shape) as (keyof LibraryData)[]
 const tablesOf = (db: CrumbsDatabase) => LIBRARY_TABLES.map(name => db.table(name))

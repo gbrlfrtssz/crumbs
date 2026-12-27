@@ -1,4 +1,6 @@
 import { Component, useEffect, useRef, type ReactNode } from 'react'
+import { AskPage } from '../features/ask/AskPage'
+import { CompareBakes } from '../features/activity/CompareBakes'
 import { Activity } from '../features/activity/Activity'
 import { Home } from '../features/home/Home'
 import { BakePage } from '../features/cooking/BakePage'
@@ -28,7 +30,7 @@ import { Icon } from '../ui/Icon'
 const NAV = [['home', 'Home'], ['recipes', 'Recipes'], ['starters', 'Starters'], ['planner', 'Planner'], ['activity', 'Activity']] as const
 
 function screen(route: string): [section: string, view: ReactNode] {
-  const [, action, id] = /^(recipe|edit|scale|bake|plan|new-plan|ingredient|equipment)-([0-9a-f-]{36})$/.exec(route) ?? []
+  const [, action, id] = /^(recipe|edit|scale|bake|plan|new-plan|ingredient|equipment|ask)-([0-9a-f-]{36})$/.exec(route) ?? []
   if (action === 'recipe') return ['recipes', <RecipeDetail key={id} id={id!} />]
   if (action === 'edit') return ['recipes', <RecipeEditor key={id} id={id!} />]
   if (action === 'bake') return ['recipes', <BakePage key={id} id={id!} />]
@@ -36,11 +38,14 @@ function screen(route: string): [section: string, view: ReactNode] {
   if (action === 'new-plan') return ['planner', <PlanForm key={id} recipeId={id!} />]
   if (action === 'ingredient') return ['recipes', <PantryForm key={id} id={id!} />]
   if (action === 'equipment') return ['recipes', <EquipmentForm key={id} id={id!} />]
+  if (action === 'ask') return ['recipes', <AskPage key={id} id={id!} />]
   if (action === 'scale') return ['recipes', <ScaleRecipe key={id} id={id!} />]
   const [, starterAction, starterId, feedingId] = /^(starter|edit-starter|feed)-([0-9a-f-]{36})(?:-([0-9a-f-]{36}))?$/.exec(route) ?? []
   if (starterAction === 'starter') return ['starters', <StarterDetail key={starterId} id={starterId!} />]
   if (starterAction === 'edit-starter') return ['starters', <StarterForm key={starterId} id={starterId!} />]
   if (starterAction === 'feed') return ['starters', <FeedForm key={route} id={starterId!} correcting={feedingId ?? null} />]
+  const pair = /^compare-([0-9a-f-]{36})-([0-9a-f-]{36})$/.exec(route)
+  if (pair) return ['activity', <CompareBakes key={route} a={pair[1]!} b={pair[2]!} />]
   switch (route) {
     case 'new-starter': return ['starters', <StarterForm key="new" id={null} />]
     case 'new-recipe': return ['recipes', <RecipeEditor key="new" id={null} />]

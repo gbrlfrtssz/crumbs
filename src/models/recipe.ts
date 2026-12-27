@@ -114,6 +114,8 @@ export interface RecipeDraft {
 export interface Settings {
   id: 'local'; deviceId: string; appVersion: string; units: Units
   sidebarCollapsed: boolean; lastBackupAt: string | null; createdAt: string
+  /** How Ask Crumbs explains things. Expert when missing. */
+  askMode?: 'expert' | 'child'
 }
 
 export const newId = () => crypto.randomUUID()

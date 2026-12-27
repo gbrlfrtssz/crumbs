@@ -14,6 +14,15 @@ export const bakeStepSchema = z.object({
   startedAt: date.nullable(), doneAt: date.nullable(),
 }).strict()
 
+const stars = z.number().int().min(1).max(5).nullable()
+export const reviewSchema = z.object({
+  crust: stars, texture: stars, flavour: stars, structure: stars, fermentation: stars, appearance: stars,
+  worked: z.string().max(2000), didnt: z.string().max(2000), change: z.string().max(2000),
+}).strict()
+export type Review = z.infer<typeof reviewSchema>
+export const EMPTY_REVIEW: Review = { crust: null, texture: null, flavour: null, structure: null, fermentation: null, appearance: null, worked: '', didnt: '', change: '' }
+export const MORE_PHOTOS = 5
+
 export const bakeSchema = z.object({
   id: uuid, ownerId: z.string().min(1).max(80), deviceId: uuid, revision: z.number().int().min(1), createdAt: date, updatedAt: date,
   recipeId: uuid, versionId: uuid, category: z.enum(CATEGORIES),
@@ -31,6 +40,9 @@ export const bakeSchema = z.object({
   used: z.array(z.object({ ingredientId: uuid, pantryId: uuid }).strict()).max(100).optional(),
   /** Equipment used (0.8.0). */
   equipment: z.array(uuid).max(60).optional(),
+  /** Detailed marks and lessons (0.9.0). */
+  review: reviewSchema.optional(),
+  morePhotos: z.array(uuid).max(MORE_PHOTOS).optional(),
 }).strict()
 
 export type BakeStep = z.infer<typeof bakeStepSchema>
