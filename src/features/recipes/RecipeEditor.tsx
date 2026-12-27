@@ -87,6 +87,9 @@ function EditorForm({ draft: start, item, resumed, experiment }: { draft: Recipe
     const result = readDraft(draft, item?.version.content)
     if (!result.ok) { setErrors(result.errors); return }
     setErrors([])
+    // Another device or tab may have changed the recipe while this form was open.
+    const latest = item && experiment === null ? await recipes.get(item.recipe.id) : null
+    if (latest && latest.version.id !== item!.version.id && !await ask('This recipe changed while you were editing', `Version ${latest.version.number} is current now. Saving makes yours the current one. Both are kept.`, 'Save mine')) return
     setSaving(true)
     const saved = await attempt(async () => {
       if (!item) {

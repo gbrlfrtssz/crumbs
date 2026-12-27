@@ -34,6 +34,8 @@ test('keeps two devices the same and asks when both changed one thing', async ({
   await expect(phone.page.getByText(/Last sync/)).toBeVisible()
   await connect(computer.page, hub.token)
   await expect(computer.page.getByText(/Last sync/)).toBeVisible()
+  // This test decides when each device syncs.
+  for (const { page } of [phone, computer]) { await page.getByLabel('Sync by itself while Crumbs is open').uncheck(); await page.waitForTimeout(300) }
   await computer.page.goto('./#recipes')
   await expect(computer.page.getByRole('link', { name: /Test loaf/ })).toBeVisible()
 

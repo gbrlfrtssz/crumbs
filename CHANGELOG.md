@@ -11,6 +11,7 @@ Phase 3: Cloud Sync
 - Sync between devices through a private GitHub repository. Crumbs refuses a public one.
 - Changes made apart are joined field by field. When both devices changed the same thing, Crumbs asks and changes nothing until you choose.
 - A recovery point is saved before the first sync that changes the library each day, and GitHub keeps every earlier copy.
+- The recipe editor asks before saving when the recipe changed on another device or tab in the meantime.
 - The key stays on the device, outside backups, recovery points and the shared copy.
 
 ## [0.14.0] - 2026-12-27
