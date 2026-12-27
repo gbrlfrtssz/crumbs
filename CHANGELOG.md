@@ -2,6 +2,17 @@
 
 Crumbs uses [Semantic Versioning](https://semver.org). `VERSION` is the single source for the number.
 
+## [0.15.0] - 2026-12-27
+
+Phase 3: Cloud Sync
+
+### Added
+
+- Sync between devices through a private GitHub repository. Crumbs refuses a public one.
+- Changes made apart are joined field by field. When both devices changed the same thing, Crumbs asks and changes nothing until you choose.
+- A recovery point is saved before the first sync that changes the library each day, and GitHub keeps every earlier copy.
+- The key stays on the device, outside backups, recovery points and the shared copy.
+
 ## [0.14.0] - 2026-12-27
 
 Phase 3: Smart Notifications
