@@ -6,22 +6,34 @@ Database `crumbs`, structure version 1. Validation lives in `src/models/recipe.t
 | --- | --- | --- | --- |
 | `recipes` | `id`, `updatedAt` | Category, tags, favourite, photo, original and current version | Soft delete with `deletedAt` |
 | `recipeVersions` | `id`, `recipeId`, unique `recipeId + number` | Title, description, times, oven, ingredients, steps, note | Never updated or deleted |
+| `importSources` | `id`, `recipeId` | Source text word for word, origin, cup size, warnings | Never updated or deleted |
 | `media` | `id` | Photos as JPEG bytes, at most 1600 px | Removed only when no recipe and no recovery point uses them |
 | `auditLog` | `id`, `at`, `entityId` | What changed, when, who and why | Only grows |
-| `drafts` | `id` | Unsaved form text, one per recipe plus `new` | Removed on save or discard. Not in backups |
+| `drafts` | `id` | Unsaved form text, one per recipe plus `new`, and `import` for an unfinished review | Removed on save or discard. Not in backups |
 | `settings` | `id` | One record, `local`: device id, app version, units, last backup | Stays with the device |
 
 The title lives in the version, so a renamed recipe keeps its first name in the original.
 
-Declared and empty, for later blocks: `importSources`, `starters`, `feedings`, `observations`, `bakes`, `timers`. Backups start to include each one when its block is built.
+Declared and empty, for later blocks: `starters`, `feedings`, `observations`, `bakes`, `timers`. Backups start to include each one when its block is built.
 
 ## Ingredient
 
-`name`, `grams`, `kind`, `starterHydration` (starters only), `originalText` (as written in the source), and `conversion`, which is `exact` or `approximate`.
+`name`, `grams` (null means "as needed", outside every calculation), `part` (optional, such as "For the crust"), `kind`, `starterHydration` (starters only), `originalText` (as written in the source), and `conversion`, which is `exact` or `approximate`.
+
+`totalMinutes` and `ovenC` on the version may be null, meaning not set.
+
+## Backup formats
+
+| Format | From | Change |
+| --- | --- | --- |
+| 1 | 0.1.0 | First format |
+| 2 | 0.2.0 | Import sources, parts, as-needed amounts, optional time |
+
+The structure version is still 1: the tables and indexes did not change, and records from 0.1.0 are valid as they are.
 
 ## Recovery
 
-Database `crumbs-recovery`, table `points`: date, reason, and a copy of `recipes`, `recipeVersions` and `auditLog`. The last seven are kept.
+Database `crumbs-recovery`, table `points`: date, reason, and a copy of `recipes`, `recipeVersions`, `auditLog` and `importSources`. The last seven are kept.
 
 ## Changing the structure
 

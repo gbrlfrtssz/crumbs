@@ -54,7 +54,7 @@ export function Settings() {
     <section className="panel"><h2>About Crumbs</h2>
       <dl><dt>Version</dt><dd>v{__APP_VERSION__}</dd><dt>Measurements</dt><dd>Metric, by weight</dd></dl></section>
     <section className="panel"><h2>Backup file</h2>
-      <p style={{ margin: '8px 0 14px' }}>Holds every recipe, version and photo. Keep it in iCloud or on your computer. It is also how you move your library to another device.</p>
+      <p style={{ margin: '8px 0 14px' }}>Holds every recipe, version, photo and import source. Keep it in iCloud or on your computer. It is also how you move your library to another device.</p>
       <p className="soft small" style={{ marginBottom: 14 }}>{settings?.lastBackupAt ? `Last backup: ${formatDateTime(settings.lastBackupAt)}` : 'No backup file yet.'}</p>
       <div className="row">
         <button className="btn main" disabled={busy} onClick={backup}>Save backup file</button>

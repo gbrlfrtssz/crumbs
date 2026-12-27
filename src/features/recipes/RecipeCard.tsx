@@ -12,7 +12,8 @@ export function RecipeCard({ item }: { item: LibraryItem }) {
       <div className="row between small soft"><span>{recipe.category}</span>{recipe.favourite && <span>Favourite</span>}</div>
       <h3>{content.title}</h3>
       <p className="small soft">
-        {formatMinutes(content.totalMinutes)}, {content.difficulty.toLowerCase()}{hydration !== null && `, ${Math.round(hydration)}% hydration`}
+        {[content.totalMinutes && formatMinutes(content.totalMinutes), content.difficulty, hydration !== null && `${Math.round(hydration)}% hydration`]
+          .filter(Boolean).join(', ')}
       </p>
     </div>
   </a>

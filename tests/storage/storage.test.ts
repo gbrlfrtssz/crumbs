@@ -90,13 +90,36 @@ describe('backup file', () => {
     expect([...new Uint8Array((await other.media.toArray())[0]!.data)]).toEqual([255, 216, 255, 1, 2, 250])
     await other.delete()
   })
+  it('still restores a file from version 0.1.0', async () => {
+    const id = await repo.create(countryLoaf(), meta)
+    const old = JSON.parse(await (await createBackup(db, '0.1.0')).text())
+    old.formatVersion = 1
+    delete old.data.importSources
+    const checked = await inspectBackup(new Blob([JSON.stringify(old)]))
+    await replaceLibrary(db, checked.library, checked.media, 'test')
+    expect((await repo.get(id))!.version.content.totalMinutes).toBe(1440)
+  })
+  it('saves the import source with the recipe, protects it and carries it in backups', async () => {
+    const source = { origin: 'photo' as const, text: 'Word for word', cups: 'au' as const, warnings: [{ title: 'A', detail: 'B' }] }
+    const id = await repo.create(countryLoaf(), meta, source)
+    const saved = (await repo.source(id))!
+    expect(saved).toMatchObject({ ...source, recipeId: id })
+    await expect(db.importSources.update(saved.id, { text: 'x' })).rejects.toThrow(/immutable/)
+    await expect(db.importSources.delete(saved.id)).rejects.toThrow(/cannot be deleted/)
+    const checked = await inspectBackup(await createBackup(db, '0.2.0'))
+    await replaceLibrary(db, checked.library, checked.media, 'test')
+    expect(await repo.source(id)).toEqual(saved)
+    const before = await snapshot()
+    await expect(repo.create(countryLoaf(), meta, { ...source, text: '' })).rejects.toThrow()
+    expect(await snapshot()).toBe(before)
+  })
   it('refuses damaged files without touching the library', async () => {
     const id = await repo.create(countryLoaf(), meta)
     await repo.setPhoto(id, photo())
     const text = await (await createBackup(db, '0.1.0')).text(), before = await snapshot()
     const broken = (edit: (data: any) => void) => { const data = JSON.parse(text); edit(data); return JSON.stringify(data) }
     const files = [
-      '', text.slice(0, -40), '{"format":"other"}', broken(d => { d.formatVersion = 2 }), broken(d => { d.data.recipeVersions = [] }),
+      '', text.slice(0, -40), '{"format":"other"}', broken(d => { d.formatVersion = 99 }), broken(d => { d.data.recipeVersions = [] }),
       broken(d => { d.data.media = [] }), broken(d => { d.data.media[0].base64 = 'AAAA' }), broken(d => { d.data.recipeVersions[0].content.ingredients[0].grams = -1 }),
       broken(d => { d.data.recipes.push(d.data.recipes[0]) }), broken(d => { d.data.recipes[0].extra = '<script>' }),
     ]

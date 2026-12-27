@@ -9,6 +9,7 @@ Crumbs manages recipes, sourdough starters, fermentation, schedules and baking r
 - Main modules: Home, Recipes, Starters, Planner, Activity. Cooking Mode and Ask Crumbs open from a recipe.
 - Local first. The app is complete without internet, apart from links, AI and future sync.
 - AI reads photos and drafts recipes in a separate Claude artifact, Crumbs Reader. The result is pasted into Crumbs and reviewed.
+- Total time is optional and is never added up from its parts.
 - Reminders in Phase 1 are in the app and through the phone calendar.
 - Illustrations are always labelled as illustrations.
 
@@ -26,6 +27,7 @@ Technical values say whether they are measured, confirmed, estimated, suggested 
 | --- | --- |
 | Recipe library, manual creation, organisation, images | Done in 0.1.0 |
 | Original recipe preserved, versions kept | Done in 0.1.0. Side-by-side comparison is Phase 3 |
-| Import, scaling, starters, Cooking Mode | Phase 1, blocks 2 to 5 |
+| Import from text, PDF, photo and AI, with review | Done in 0.2.0. Links are planned for 0.2.1 |
+| Scaling, starters, Cooking Mode | Phase 1, blocks 3 to 5 |
 | Planner, assistant, ingredient database, equipment, baking history | Phase 2 |
 | Baking profile, analysis, cloud sync, smart notifications | Phase 3 |

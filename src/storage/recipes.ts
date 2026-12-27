@@ -1,7 +1,8 @@
 import { sameContent } from '../domain/draft'
+import { IMPORT_DRAFT_ID, type ImportDraft } from '../domain/importReview'
 import {
-  contentSchema, newId, nowIso, recipeSchema, versionSchema,
-  type LibraryItem, type Media, type Recipe, type RecipeContent, type RecipeDraft, type RecipeMeta, type RecipeVersion,
+  contentSchema, importSourceSchema, newId, nowIso, recipeSchema, versionSchema,
+  type ImportSource, type LibraryItem, type Media, type Recipe, type RecipeContent, type RecipeDraft, type RecipeMeta, type RecipeVersion,
 } from '../models/recipe'
 import { audit, requireSettings, type CrumbsDatabase } from './database'
 
@@ -29,9 +30,10 @@ export class RecipeRepository {
     return version ? { recipe, version, versions } : null
   }
 
-  async create(content: RecipeContent, meta: RecipeMeta): Promise<string> {
-    const { recipes, recipeVersions, auditLog, drafts, settings } = this.db
-    return this.db.transaction('rw', [recipes, recipeVersions, auditLog, drafts, settings], async () => {
+  /** With a source, the recipe and the text it came from are saved together or not at all. */
+  async create(content: RecipeContent, meta: RecipeMeta, source?: Omit<ImportSource, 'id' | 'recipeId' | 'importedAt'>): Promise<string> {
+    const { recipes, recipeVersions, importSources, auditLog, drafts, settings } = this.db
+    return this.db.transaction('rw', [recipes, recipeVersions, importSources, auditLog, drafts, settings], async () => {
       const { deviceId } = await requireSettings(this.db)
       const at = nowIso(), id = newId(), versionId = newId()
       await recipeVersions.add(versionSchema.parse({
@@ -42,8 +44,9 @@ export class RecipeRepository {
         id, ownerId: OWNER, deviceId, revision: 1, createdAt: at, updatedAt: at, deletedAt: null, ...meta,
         favourite: false, photoId: null, originalVersionId: versionId, currentVersionId: versionId,
       }))
-      await auditLog.add(audit('recipe.created', id, content.title))
-      await drafts.delete('new')
+      if (source) await importSources.add(importSourceSchema.parse({ ...source, id: newId(), recipeId: id, importedAt: at }))
+      await auditLog.add(audit(source ? 'recipe.imported' : 'recipe.created', id, content.title))
+      await drafts.delete(source ? IMPORT_DRAFT_ID : 'new')
       return id
     })
   }
@@ -98,7 +101,11 @@ export class RecipeRepository {
     })
   }
 
-  getDraft(id: string) { return this.db.drafts.get(id) }
+  source(recipeId: string) { return this.db.importSources.where('recipeId').equals(recipeId).first() }
+
+  async getDraft(id: string) { return (await this.db.drafts.get(id)) as RecipeDraft | undefined }
+  async getImport() { return (await this.db.drafts.get(IMPORT_DRAFT_ID)) as ImportDraft | undefined }
+  async putImport(draft: ImportDraft) { await this.db.drafts.put(draft) }
   async putDraft(draft: RecipeDraft) { await this.db.drafts.put({ ...draft, updatedAt: nowIso() }) }
   deleteDraft(id: string) { return this.db.drafts.delete(id) }
 

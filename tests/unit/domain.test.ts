@@ -28,6 +28,9 @@ describe('baker’s maths', () => {
     expect(dough.estimated).toBe(true)
     expect(dough.hydration).toBeCloseTo(50.55)
   })
+  it('leaves as-needed ingredients out', () => {
+    expect(summarise([...countryLoaf().ingredients, { grams: null, kind: 'flour' }])).toMatchObject({ flour: 550, total: 960 })
+  })
   it('has no hydration without flour or without water', () => {
     expect(summarise([{ grams: 100, kind: 'water' }]).hydration).toBeNull()
     expect(summarise([{ grams: 100, kind: 'flour' }]).hydration).toBeNull()
@@ -70,6 +73,7 @@ describe('library filters', () => {
   it('puts limits in one band only', () => {
     expect(ids({ time: 'low' })).toEqual(['2'])
     expect(ids({ time: 'mid' })).toEqual([])
+    expect(filterLibrary([item({ totalMinutes: null })], { ...NO_FILTERS, time: 'low' })).toEqual([])
     expect(ids({ oven: 'low' })).toEqual([])
     expect(ids({ oven: 'mid' })).toEqual(['2'])
   })
@@ -86,7 +90,19 @@ describe('drafts', () => {
   })
   it('lists every problem at once', () => {
     const result = readDraft(blankDraft())
-    expect(result.ok ? [] : result.errors).toEqual(['Add a recipe name.', 'Add at least one ingredient.', 'Add at least one step.', 'Add the total time.'])
+    expect(result.ok ? [] : result.errors).toEqual(['Add a recipe name.', 'Add at least one ingredient.', 'Add at least one step.'])
+  })
+  it('keeps parts and as-needed amounts, and treats an empty time as not set', () => {
+    const content = countryLoaf({ totalMinutes: null })
+    content.ingredients[0] = { ...content.ingredients[0]!, part: 'For the dough' }
+    content.ingredients[3] = { ...content.ingredients[3]!, grams: null }
+    const draft = draftFrom({ ...recipe, version: { content } } as unknown as LibraryItem)
+    expect([draft.hours, draft.minutes]).toEqual(['', ''])
+    const result = readDraft(draft, content)
+    expect(result.ok && sameContent(result.content, content)).toBe(true)
+    draft.hours = '0'
+    const zero = readDraft(draft, content)
+    expect(zero.ok && zero.content.totalMinutes).toBeNull()
   })
   it('never saves an unreadable weight', () => {
     const draft = draftFrom(recipe)

@@ -22,10 +22,12 @@ export function draftFrom({ recipe, version: { content } }: LibraryItem): Recipe
   return {
     id: recipe.id, updatedAt: nowIso(), title: content.title, description: content.description,
     category: recipe.category, tags: recipe.tags.join(', '), difficulty: content.difficulty,
-    hours: String(Math.floor(content.totalMinutes / 60)), minutes: String(content.totalMinutes % 60),
+    hours: content.totalMinutes === null ? '' : String(Math.floor(content.totalMinutes / 60)),
+    minutes: content.totalMinutes === null ? '' : String(content.totalMinutes % 60),
     oven: content.ovenC === null ? '' : String(content.ovenC), yieldText: content.yieldText, note: '',
     ingredients: content.ingredients.map(i => ({
-      id: i.id, name: i.name, grams: String(i.grams), kind: i.kind, kindChosen: true,
+      id: i.id, name: i.name, grams: i.grams === null ? '' : String(i.grams), kind: i.kind, kindChosen: true,
+      asNeeded: i.grams === null, part: i.part ?? null,
       starterHydration: String(i.starterHydration ?? DEFAULT_STARTER_HYDRATION),
     })),
     steps: content.steps.map(step => ({ ...step })),
@@ -52,9 +54,9 @@ export function readDraft(draft: RecipeDraft, previous?: RecipeContent): DraftRe
   if (!rows.length) errors.push('Add at least one ingredient.')
   const ingredients = rows.map(row => {
     const name = row.name.trim()
-    const grams = parseNumber(row.grams) ?? 0
+    const grams = row.asNeeded ? null : parseNumber(row.grams) ?? 0
     if (!name) errors.push('One ingredient has a weight but no name.')
-    else if (!(grams > 0) || grams > 1_000_000) errors.push(`Check the weight of ${name}. It must be a number above 0.`)
+    else if (grams !== null && (!(grams > 0) || grams > 1_000_000)) errors.push(`${name} needs a weight above 0, or mark it as needed.`)
     const hydration = row.kind === 'starter' ? parseNumber(row.starterHydration) : null
     if (row.kind === 'starter' && (hydration === null || hydration < 1 || hydration > 1000)) {
       errors.push(`Check the hydration of ${name || 'the starter'}. It must be between 1 and 1,000%.`)
@@ -66,6 +68,7 @@ export function readDraft(draft: RecipeDraft, previous?: RecipeContent): DraftRe
       ...(hydration === null ? {} : { starterHydration: hydration }),
       ...(before?.originalText ? { originalText: before.originalText } : {}),
       conversion: before?.conversion ?? 'exact' as const,
+      ...(row.part?.trim() ? { part: row.part.trim() } : {}),
     }
   })
 
@@ -74,9 +77,8 @@ export function readDraft(draft: RecipeDraft, previous?: RecipeContent): DraftRe
 
   const hours = optional(draft.hours, 'Hours', 1000) ?? 0
   const minutes = optional(draft.minutes, 'Minutes', 60_000) ?? 0
-  const totalMinutes = Math.round(hours * 60 + minutes)
-  if (!draft.hours.trim() && !draft.minutes.trim()) errors.push('Add the total time.')
-  else if (!errors.length && totalMinutes < 1) errors.push('The total time must be at least 1 minute.')
+  // Optional: an empty or zero time is stored as "not set".
+  const totalMinutes = Math.round(hours * 60 + minutes) || null
   const ovenC = optional(draft.oven, 'Oven temperature', 1000)
 
   if (errors.length) return { ok: false, errors: [...new Set(errors)] }
@@ -92,7 +94,7 @@ export function readDraft(draft: RecipeDraft, previous?: RecipeContent): DraftRe
 
 const comparable = (content: RecipeContent) => JSON.stringify([
   content.title, content.description, content.difficulty, content.totalMinutes, content.ovenC, content.yieldText,
-  content.ingredients.map(i => [i.name, i.grams, i.kind, i.starterHydration ?? null, i.originalText ?? null, i.conversion]),
+  content.ingredients.map(i => [i.name, i.grams, i.kind, i.starterHydration ?? null, i.originalText ?? null, i.conversion, i.part ?? null]),
   content.steps.map(step => step.text),
 ])
 export const sameContent = (a: RecipeContent, b: RecipeContent) => comparable(a) === comparable(b)

@@ -2,6 +2,29 @@
 
 Crumbs uses [Semantic Versioning](https://semver.org). `VERSION` is the single source for the number.
 
+## [0.2.0] - 2026-12-27
+
+Phase 1, Block 2: Recipe Import.
+
+### Added
+
+- Import from pasted text, PDF files, photos and screenshots, and AI drafts. English and Portuguese.
+- Crumbs Reader, a separate Claude page that copies the words from photos and writes drafts.
+- One review screen for every import, with the original beside it, a label on each weight and separate warnings. Unfinished reviews are kept.
+- Australian or US cups and spoons, chosen in the review.
+- The source text and the warnings stay with the recipe, word for word.
+- Ingredients marked "As needed", left out of the weight and hydration, and recipe parts such as "For the crust".
+
+### Changed
+
+- Total time is optional. It is filled in only when the source states it, and never added up from its parts.
+- "New recipe" opens the choice of ways to add one.
+- Backup files use format 2. Files from 0.1.0 still restore.
+
+### Not included
+
+- Importing from a link. Planned for 0.2.1.
+
 ## [0.1.0] - 2026-12-27
 
 First version. Phase 1, Block 1: Base and Recipe Library.

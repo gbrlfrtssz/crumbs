@@ -6,9 +6,9 @@ Each block starts only after the previous one is approved.
 
 | Block | Version | Status |
 | --- | --- | --- |
-| 1. Base and Recipe Library | 0.1.0 | Built, waiting for review |
-| 2. Recipe Import | 0.2.0 | Needs demo and approval |
-| 3. Recipe Scaling | 0.3.0 | Planned |
+| 1. Base and Recipe Library | 0.1.0 | Done |
+| 2. Recipe Import | 0.2.0 | Built, waiting for review. Links in 0.2.1 |
+| 3. Recipe Scaling | 0.3.0 | Demo |
 | 4. Starter Management | 0.4.0 | Planned |
 | 5. Cooking Mode | 0.5.0 | Planned |
 

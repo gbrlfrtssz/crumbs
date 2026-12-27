@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
 import { summarise, suggestKind } from '../../domain/bakers'
 import { blankDraft, draftFrom, NEW_DRAFT_ID, readDraft } from '../../domain/draft'
-import { formatGrams, parseNumber } from '../../domain/format'
+import { parseNumber } from '../../domain/format'
 import { askProtection } from '../../integrations/files'
 import {
   CATEGORIES, DIFFICULTIES, INGREDIENT_KINDS, newId, type DraftIngredient, type IngredientKind, type LibraryItem, type RecipeDraft,
 } from '../../models/recipe'
 import { recipes } from '../../storage'
+import { DoughLine } from '../../ui/DoughLine'
 import { ask, attempt, messageOf, notify } from '../../ui/feedback'
 import { go } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
+import { TimeFields } from '../../ui/TimeFields'
 
-type TextField = 'title' | 'description' | 'tags' | 'hours' | 'minutes' | 'oven' | 'yieldText' | 'note'
+type TextField = 'title' | 'description' | 'tags' | 'oven' | 'yieldText' | 'note'
 
 export function RecipeEditor({ id }: { id: string | null }) {
   const [loaded, setLoaded] = useState<{ draft: RecipeDraft; item: LibraryItem | null; resumed: boolean } | null | undefined>()
@@ -51,11 +53,29 @@ function EditorForm({ draft: start, item, resumed }: { draft: RecipeDraft; item:
     const suggested = part.name !== undefined && !draft.ingredients[index]!.kindChosen ? suggestKind(part.name) : null
     update({ ingredients: draft.ingredients.map((row, i) => i === index ? { ...row, ...part, ...(suggested ? { kind: suggested } : {}) } : row) })
   }
+  const addRow = (newPart: boolean) => {
+    const id = newId()
+    added.current = `${newPart ? 'part' : 'name'}-${id}`
+    update({ ingredients: [...draft.ingredients, {
+      id, name: '', grams: '', kind: 'other', kindChosen: false, starterHydration: '100', part: newPart ? '' : draft.ingredients.at(-1)?.part ?? null,
+    }] })
+  }
+  /** Renames the part for every row that follows in the same part. */
+  const renamePart = (start: number, name: string) => {
+    const old = draft.ingredients[start]!.part
+    let inside = true
+    update({ ingredients: draft.ingredients.map((row, index) => {
+      if (index < start) return row
+      if (row.part !== old) inside = false
+      return inside ? { ...row, part: name } : row
+    }) })
+  }
   const text = (key: TextField, label: string, extra: Record<string, unknown> = {}) =>
     <label>{label}<input value={draft[key]} onChange={event => update({ [key]: event.target.value })} {...extra} /></label>
 
   const live = summarise(draft.ingredients.map(row => ({
-    grams: parseNumber(row.grams) ?? 0, kind: row.kind, starterHydration: parseNumber(row.starterHydration) || 100,
+    grams: row.asNeeded ? null : parseNumber(row.grams) ?? 0, kind: row.kind, starterHydration: parseNumber(row.starterHydration) || 100,
+    conversion: item?.version.content.ingredients.find(saved => saved.id === row.id && String(saved.grams) === row.grams)?.conversion,
   })))
 
   const submit = async (event: FormEvent) => {
@@ -104,26 +124,28 @@ function EditorForm({ draft: start, item, resumed }: { draft: RecipeDraft; item:
           {text('yieldText', 'Makes', { placeholder: '1 loaf', maxLength: 60 })}
           {text('tags', 'Tags, separated by commas')}
         </div>
-        <div className="cols">{text('hours', 'Hours', { inputMode: 'decimal' })}{text('minutes', 'Minutes', { inputMode: 'numeric' })}{text('oven', 'Oven, °C', { inputMode: 'numeric' })}</div>
+        <div className="cols">{text('oven', 'Oven, °C (optional)', { inputMode: 'numeric' })}</div>
+          <TimeFields hours={draft.hours} minutes={draft.minutes} onChange={update} />
       </fieldset>
       <fieldset><legend>Ingredients</legend>
-        {draft.ingredients.map((row, index) => <div className="ing" key={row.id}>
+        {draft.ingredients.map((row, index) => <Fragment key={row.id}>
+          {row.part != null && row.part !== draft.ingredients[index - 1]?.part && <label>Part of the recipe
+            <input id={`part-${row.id}`} value={row.part} maxLength={80} placeholder="For the dough" onChange={event => renamePart(index, event.target.value)} /></label>}
+          <div className="ing">
           <input id={`name-${row.id}`} value={row.name} maxLength={120} placeholder="Ingredient" aria-label={`Ingredient ${index + 1}`} onChange={event => updateRow(index, { name: event.target.value })} />
-          <input value={row.grams} placeholder="Grams" inputMode="decimal" aria-label={`Grams for ingredient ${index + 1}`} onChange={event => updateRow(index, { grams: event.target.value })} />
+          <input value={row.asNeeded ? '' : row.grams} placeholder={row.asNeeded ? 'As needed' : 'Grams'} disabled={row.asNeeded} inputMode="decimal" aria-label={`Grams for ingredient ${index + 1}`} onChange={event => updateRow(index, { grams: event.target.value })} />
           <select value={row.kind} aria-label={`Type of ingredient ${index + 1}`} onChange={event => updateRow(index, { kind: event.target.value as IngredientKind, kindChosen: true })}>
             {Object.entries(INGREDIENT_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
           <button type="button" className="x" aria-label={`Remove ingredient ${index + 1}`} onClick={() => update({ ingredients: draft.ingredients.filter((_, i) => i !== index) })}><Icon name="x" /></button>
           {row.kind === 'starter' && <label className="hyd">Starter hydration, %
             <input value={row.starterHydration} inputMode="decimal" onChange={event => updateRow(index, { starterHydration: event.target.value })} /></label>}
-        </div>)}
+          {(row.asNeeded || (row.name.trim() && !row.grams.trim())) && <label className="hyd check"><input type="checkbox" checked={row.asNeeded ?? false}
+            onChange={event => updateRow(index, { asNeeded: event.target.checked })} />As needed, without a weight</label>}
+        </div></Fragment>)}
         <div className="row between">
-          <button type="button" className="btn" disabled={draft.ingredients.length >= 100} onClick={() => {
-            const id = newId()
-            added.current = `name-${id}`
-            update({ ingredients: [...draft.ingredients, { id, name: '', grams: '', kind: 'other', kindChosen: false, starterHydration: '100' }] })
-          }}><Icon name="plus" />Add ingredient</button>
-          <strong role="status">{live.total > 0 && `${formatGrams(live.total)} g total`}
-            {live.hydration !== null && draft.category !== 'Sweets' && `, ${live.estimated ? 'about ' : ''}${live.hydration.toFixed(1)}% hydration`}</strong>
+          <div className="row"><button type="button" className="btn" disabled={draft.ingredients.length >= 100} onClick={() => addRow(false)}><Icon name="plus" />Add ingredient</button>
+            <button type="button" className="btn" disabled={draft.ingredients.length >= 100} onClick={() => addRow(true)}>Add a part</button></div>
+          <DoughLine dough={live} sweets={draft.category === 'Sweets'} />
         </div>
       </fieldset>
       <fieldset><legend>Method</legend>

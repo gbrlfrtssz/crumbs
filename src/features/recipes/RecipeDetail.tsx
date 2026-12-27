@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { bakersPercent, summarise } from '../../domain/bakers'
 import { formatDate, formatGrams, formatMinutes } from '../../domain/format'
 import { preparePhoto } from '../../integrations/photo'
+import { IMPORT_ORIGINS } from '../../models/recipe'
 import { recipes } from '../../storage'
 import { ask, attempt, notify } from '../../ui/feedback'
 import { go, useLive } from '../../ui/hooks'
@@ -11,6 +12,7 @@ import { RecipeImage } from '../../ui/RecipeImage'
 export function RecipeDetail({ id }: { id: string }) {
   const found = useLive(() => recipes.get(id), [id])
   const [viewing, setViewing] = useState<string | null>(null)
+  const source = useLive(async () => (await recipes.source(id)) ?? null, [id])
   const [busy, setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   if (found === undefined) return <p className="soft" role="status">Loading recipe…</p>
@@ -49,12 +51,12 @@ export function RecipeDetail({ id }: { id: string }) {
   })
 
   const facts: [string, string][] = [
-    [formatMinutes(content.totalMinutes), 'Total time'],
+    [content.totalMinutes === null ? 'Not set' : formatMinutes(content.totalMinutes), 'Total time'],
     [content.ovenC === null ? 'Not set' : `${content.ovenC}°C`, 'Oven'],
     ...(sweets || dough.hydration === null ? [] : [[
       `${dough.estimated ? '~' : ''}${dough.hydration.toFixed(1)}%`, dough.estimated ? 'Hydration, estimated' : 'Hydration',
     ] as [string, string]]),
-    [`${formatGrams(dough.total)} g`, sweets ? 'Total weight' : 'Dough weight'],
+    [`${dough.approximate ? '~' : ''}${formatGrams(dough.total)} g`, sweets ? 'Total weight' : 'Dough weight'],
     [content.yieldText || 'Not set', 'Makes'],
     [content.difficulty, 'Difficulty'],
   ]
@@ -68,7 +70,7 @@ export function RecipeDetail({ id }: { id: string }) {
     <section className="top">
       <div className="pic"><RecipeImage category={recipe.category} photoId={recipe.photoId} title={content.title} badge="always" /></div>
       <div style={{ display: 'grid', gap: 14 }}>
-        <p className="soft">{recipe.category}</p>
+        <div className="row"><span className="soft">{recipe.category}</span>{source?.origin === 'ai' && <span className="pill need">{IMPORT_ORIGINS.ai}</span>}</div>
         <h1>{content.title}</h1>
         {content.description && <p>{content.description}</p>}
         {recipe.tags.length > 0 && <div className="row">{recipe.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div>}
@@ -92,18 +94,21 @@ export function RecipeDetail({ id }: { id: string }) {
         <h2>Ingredients</h2>
         <table>
           <thead><tr><th>Ingredient</th><th>Weight</th>{dough.flour > 0 && <th>Baker’s %</th>}</tr></thead>
-          <tbody>{content.ingredients.map(item => <tr key={item.id}>
+          <tbody>{content.ingredients.map((item, index) => <Fragment key={item.id}>
+            {item.part && item.part !== content.ingredients[index - 1]?.part && <tr><td colSpan={3}><strong>{item.part}</strong></td></tr>}
+            <tr>
             <td>{item.name}
               {item.kind === 'starter' && <><br /><span className="small soft">{item.starterHydration ?? 100}% hydration</span></>}
               {item.originalText && <><br /><span className="small soft">Original: {item.originalText}</span></>}
             </td>
-            <td>{item.conversion === 'approximate' ? '~' : ''}{formatGrams(item.grams)} g</td>
-            {dough.flour > 0 && <td>{bakersPercent(item.grams, dough.flour)!.toFixed(1)}%</td>}
-          </tr>)}</tbody>
+            <td>{item.grams === null ? 'As needed' : `${item.conversion === 'approximate' ? '~' : ''}${formatGrams(item.grams)} g`}</td>
+            {dough.flour > 0 && <td>{item.grams !== null && `${bakersPercent(item.grams, dough.flour)!.toFixed(1)}%`}</td>}
+          </tr></Fragment>)}</tbody>
         </table>
         {dough.flour > 0 && <p className="small soft" style={{ marginTop: 12 }}>
           Percentages use {formatGrams(dough.flour)} g of total flour{dough.hasStarter && ', including the flour inside the starter'}.
-          {dough.estimated && !sweets && ' Hydration counts the water in milk and eggs, using typical values.'}
+          {dough.typicalWater && !sweets && ' Hydration counts the water in milk and eggs, using typical values.'}
+          {dough.approximate && ' Weights marked ~ were converted from cups, spoons or counts.'}
         </p>}
       </section>
       <section><h2>Method</h2><ol className="steps">{content.steps.map(step => <li key={step.id}>{step.text}</li>)}</ol></section>
@@ -122,5 +127,11 @@ export function RecipeDetail({ id }: { id: string }) {
         </span>
       </div>)}</div>
     </section>
+    {source && <details className="panel" style={{ marginTop: 18 }}><summary>Where it came from</summary>
+      <p className="small soft" style={{ margin: '8px 0 12px' }}>{IMPORT_ORIGINS[source.origin]}, {formatDate(source.importedAt)}. Kept word for word.</p>
+      <div className="verbatim">{source.text}</div>
+      {source.warnings.length > 0 && <><h3 style={{ marginTop: 20 }}>Notes from the import</h3>
+        <ul>{source.warnings.map((item, index) => <li key={index}><strong>{item.title}.</strong> {item.detail}</li>)}</ul></>}
+    </details>}
   </>
 }

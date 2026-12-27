@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
+import type { ImportDraft } from '../domain/importReview'
 import {
-  newId, nowIso, type AuditEntry, type Media, type Recipe, type RecipeDraft, type RecipeVersion, type Settings,
+  newId, nowIso, type AuditEntry, type ImportSource, type Media, type Recipe, type RecipeDraft, type RecipeVersion, type Settings,
 } from '../models/recipe'
 
 export const SCHEMA_VERSION = 1
@@ -13,7 +14,8 @@ export class CrumbsDatabase extends Dexie {
   recipeVersions!: EntityTable<RecipeVersion, 'id'>
   media!: EntityTable<Media, 'id'>
   auditLog!: EntityTable<AuditEntry, 'id'>
-  drafts!: EntityTable<RecipeDraft, 'id'>
+  importSources!: EntityTable<ImportSource, 'id'>
+  drafts!: EntityTable<RecipeDraft | ImportDraft, 'id'>
   settings!: EntityTable<Settings, 'id'>
 
   constructor(name = 'crumbs') {
@@ -25,8 +27,8 @@ export class CrumbsDatabase extends Dexie {
       auditLog: 'id, at, entityId',
       drafts: 'id',
       settings: 'id',
-      // Reserved by the approved data model. Empty until their blocks are built.
       importSources: 'id, recipeId',
+      // Reserved by the approved data model. Empty until their blocks are built.
       starters: 'id, updatedAt',
       feedings: 'id, starterId, at',
       observations: 'id, subjectId, at',
@@ -36,6 +38,12 @@ export class CrumbsDatabase extends Dexie {
     // The rule that protects the original lives in the storage layer, not on a screen.
     this.recipeVersions.hook('updating', () => {
       throw new Error('Recipe versions are immutable. Save a new version instead.')
+    })
+    this.importSources.hook('updating', () => {
+      throw new Error('The source of an import is immutable.')
+    })
+    this.importSources.hook('deleting', () => {
+      if (!replacing.has(this)) throw new Error('The source of an import cannot be deleted.')
     })
     this.recipeVersions.hook('deleting', () => {
       if (!replacing.has(this)) throw new Error('Recipe versions cannot be deleted.')

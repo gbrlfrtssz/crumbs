@@ -2,7 +2,7 @@
 
 Your Personal Baking Companion. A recipe library with baker's maths that installs on your phone and works offline.
 
-**Version 0.1.0.** Phase 1, Block 1: Base and Recipe Library.
+**Version 0.2.0.** Phase 1, Block 2: Recipe Import.
 
 Open it at https://gbrlfrtssz.github.io/crumbs/
 

@@ -1,6 +1,6 @@
 # Architecture
 
-React and TypeScript, built with Vite, installed as a web app (PWA) and hosted as static files on GitHub Pages. There is no server in 0.1.0.
+React and TypeScript, built with Vite, installed as a web app (PWA) and hosted as static files on GitHub Pages. There is no server.
 
 ```
 screens (features, ui) -> domain (pure calculations)
@@ -15,6 +15,18 @@ screens (features, ui) -> domain (pure calculations)
 ## Versions of a recipe
 
 `recipes` points to its original and current version. `recipeVersions` holds the formula and is append-only: Dexie hooks reject updates and deletes. Only a restore the user confirmed can replace the table, in one transaction. Changing just the category, tags, photo or favourite does not create a version.
+
+## Import
+
+```
+text, PDF, photo or AI draft -> plain text -> importText (fixed rules) -> review -> library
+```
+
+AI only ever returns plain text. Every conversion happens in `importText.ts`, so it is the same each time and can be tested. Each weight is `exact`, `approximate` or missing, with the reason. Lines that do not fit are listed. Warnings are separate from the recipe and never edit it.
+
+Crumbs Reader starts its result with `[Crumbs Reader: photo]` or `[Crumbs Reader: AI draft]`. That line keeps the right label on the import. The PDF reader loads only when needed and is stored for offline use.
+
+`parse-ingredient` was tested and not used: it does not read amounts at the end of a line, two-unit amounts or Portuguese.
 
 ## Offline and updates
 

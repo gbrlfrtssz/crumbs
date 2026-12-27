@@ -23,12 +23,12 @@ export function Home() {
         {lead ? <><p>{lead.version.content.title} is {lead.recipe.favourite ? 'one of your favourites' : 'in your library'}. {lead.version.content.description}</p>
           <a className="btn" href={`#recipe-${lead.recipe.id}`}>Open recipe</a></>
           : <><p>Start with the recipe you bake most often. It stays on this device and works offline.</p>
-            <a className="btn" href="#new-recipe">Add your first recipe</a></>}
+            <a className="btn" href="#add-recipe">Add your first recipe</a></>}
       </div>
       {lead ? <RecipeImage category={lead.recipe.category} photoId={lead.recipe.photoId} title={lead.version.content.title} badge="none" /> : <Illustration category="Sourdough" />}
     </section>
     {all.length > 0 && <><div className="row between"><h2>Your recipes</h2><div className="row">
-      <a className="btn" href="#recipes">See all {all.length}</a><a className="btn main" href="#new-recipe"><Icon name="plus" />New recipe</a></div></div>
+      <a className="btn" href="#recipes">See all {all.length}</a><a className="btn main" href="#add-recipe"><Icon name="plus" />New recipe</a></div></div>
       <div className="grid">{sorted.slice(0, 3).map(item => <RecipeCard key={item.recipe.id} item={item} />)}</div></>}
   </>
 }

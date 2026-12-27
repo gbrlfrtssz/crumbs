@@ -15,7 +15,7 @@ async function addLoaf(page: Page, title = 'Country loaf') {
   await page.goto('./#new-recipe')
   await page.getByLabel('Recipe name').fill(title)
   await page.getByLabel('Hours').fill('24')
-  await page.getByLabel('Oven, °C').fill('240')
+  await page.getByLabel('Oven, °C (optional)').fill('240')
   const rows = [['Bread flour', '500'], ['Water', '350'], ['Sourdough starter', '100'], ['Salt', '10']]
   await page.getByRole('button', { name: 'Add ingredient' }).click()
   await expect(page.getByLabel('Ingredient 4', { exact: true })).toBeFocused()
@@ -149,7 +149,7 @@ test('fits every screen, with touch-sized controls', async ({ page }) => {
   await addLoaf(page, 'Averyveryverylongrecipenamewithoutanyspaces and more')
   await expect(page.locator('nav a:visible')).toHaveCount(await page.evaluate(() => innerWidth) < 600 ? 5 : 6)
   const detail = page.url().split('#')[1]!
-  for (const route of ['home', 'recipes', 'starters', 'planner', 'activity', 'about', 'new-recipe', detail, detail.replace('recipe', 'edit')]) {
+  for (const route of ['home', 'recipes', 'starters', 'planner', 'activity', 'about', 'add-recipe', 'import-text', 'import-photo', 'import-pdf', 'import-ai', 'import-review', 'new-recipe', detail, detail.replace('recipe', 'edit')]) {
     await page.goto(`./#${route}`)
     await expect(page.locator('main h1').first()).toBeVisible()
     const { wide, small } = await page.evaluate(() => ({

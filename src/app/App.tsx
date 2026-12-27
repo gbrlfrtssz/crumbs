@@ -1,6 +1,9 @@
 import { Component, useEffect, useRef, type ReactNode } from 'react'
 import { Activity } from '../features/activity/Activity'
 import { Home } from '../features/home/Home'
+import { AddRecipe } from '../features/import/AddRecipe'
+import { ImportReview } from '../features/import/ImportReview'
+import { ImportText } from '../features/import/ImportText'
 import { Planner } from '../features/planner/Planner'
 import { RecipeDetail } from '../features/recipes/RecipeDetail'
 import { RecipeEditor } from '../features/recipes/RecipeEditor'
@@ -20,6 +23,12 @@ function screen(route: string): [section: string, view: ReactNode] {
   if (action === 'edit') return ['recipes', <RecipeEditor key={id} id={id!} />]
   switch (route) {
     case 'new-recipe': return ['recipes', <RecipeEditor key="new" id={null} />]
+    case 'add-recipe': return ['recipes', <AddRecipe />]
+    case 'import-text': return ['recipes', <ImportText key="text" way="text" />]
+    case 'import-photo': return ['recipes', <ImportText key="photo" way="photo" />]
+    case 'import-ai': return ['recipes', <ImportText key="ai" way="ai" />]
+    case 'import-pdf': return ['recipes', <ImportText key="pdf" way="pdf" />]
+    case 'import-review': return ['recipes', <ImportReview />]
     case 'recipes': return ['recipes', <RecipeList />]
     case 'starters': return ['starters', <Starters />]
     case 'planner': return ['planner', <Planner />]

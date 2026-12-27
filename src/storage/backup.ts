@@ -1,9 +1,11 @@
 // Backup files. The approach (strict schema, reference checks, one transaction) and the
 // byte encoding are adapted from Savora (MIT, see THIRD_PARTY_NOTICES.md).
 import { z } from 'zod'
-import { auditSchema, nowIso, recipeSchema, versionSchema, type Media } from '../models/recipe'
+import { auditSchema, importSourceSchema, nowIso, recipeSchema, versionSchema, type Media } from '../models/recipe'
 import { audit, whileReplacing, type CrumbsDatabase } from './database'
 
+/** 1: v0.1.0. 2: adds import sources, ingredient parts and "as needed" amounts. */
+export const BACKUP_FORMAT = 2
 export const BACKUP_LIMIT = 100 * 1024 * 1024
 const PHOTO_LIMIT = 5 * 1024 * 1024
 
@@ -18,11 +20,13 @@ export const librarySchema = z.object({
   recipes: z.array(recipeSchema).max(10_000),
   recipeVersions: z.array(versionSchema).max(100_000),
   auditLog: z.array(auditSchema).max(1_000_000),
+  // Added in 0.2.0. Older files and recovery points do not have it.
+  importSources: z.array(importSourceSchema).max(10_000).default([]),
 }).strict()
 export type LibraryData = z.infer<typeof librarySchema>
 
 const fileSchema = z.object({
-  format: z.literal('crumbs-backup'), formatVersion: z.literal(1), appVersion: z.string().max(20),
+  format: z.literal('crumbs-backup'), formatVersion: z.number().int().min(1).max(BACKUP_FORMAT), appVersion: z.string().max(20),
   exportedAt: z.iso.datetime(), data: librarySchema.extend({ media: z.array(photoSchema).max(10_000) }),
 }).strict()
 
@@ -32,13 +36,15 @@ const assertValid = (condition: boolean, message: string) => { if (!condition) t
 const unique = (values: string[]) => new Set(values).size === values.length
 
 /** Every recipe must reach its own versions, or nothing is restored. */
-export function checkLibrary({ recipes, recipeVersions, auditLog }: LibraryData) {
+export function checkLibrary({ recipes, recipeVersions, auditLog, importSources }: LibraryData) {
   assertValid(unique(recipes.map(r => r.id)) && unique(recipeVersions.map(v => v.id)) && unique(auditLog.map(a => a.id)),
     'The backup has the same record twice.')
   assertValid(unique(recipeVersions.map(v => `${v.recipeId}/${v.number}`)), 'The backup has the same version number twice.')
   const versions = new Map(recipeVersions.map(version => [version.id, version]))
   const ids = new Set(recipes.map(recipe => recipe.id))
   assertValid(recipeVersions.every(version => ids.has(version.recipeId)), 'The backup has a version without its recipe.')
+  assertValid(unique(importSources.map(s => s.id)) && importSources.every(source => ids.has(source.recipeId)),
+    'The backup has an import source without its recipe.')
   assertValid(recipes.every(recipe => versions.get(recipe.currentVersionId)?.recipeId === recipe.id
     && versions.get(recipe.originalVersionId)?.recipeId === recipe.id
     && versions.get(recipe.originalVersionId)?.number === 1), 'The backup has a recipe with a missing version.')
@@ -64,21 +70,22 @@ function decode({ base64, ...photo }: z.infer<typeof photoSchema>): Media {
 }
 
 export function readLibrary(db: CrumbsDatabase): Promise<LibraryData> {
-  return db.transaction('r', [db.recipes, db.recipeVersions, db.auditLog], async () => ({
+  return db.transaction('r', [db.recipes, db.recipeVersions, db.auditLog, db.importSources], async () => ({
     recipes: await db.recipes.toArray(),
     recipeVersions: await db.recipeVersions.toArray(),
     auditLog: await db.auditLog.toArray(),
+    importSources: await db.importSources.toArray(),
   }))
 }
 
 export async function createBackup(db: CrumbsDatabase, appVersion: string): Promise<Blob> {
-  const { library, photos } = await db.transaction('r', [db.recipes, db.recipeVersions, db.auditLog, db.media], async () => {
+  const { library, photos } = await db.transaction('r', [db.recipes, db.recipeVersions, db.auditLog, db.importSources, db.media], async () => {
     const library = await readLibrary(db)
     const used = [...new Set(library.recipes.flatMap(recipe => recipe.photoId ?? []))]
     return { library, photos: (await db.media.bulkGet(used)).filter(photo => photo !== undefined) }
   })
   const file = fileSchema.parse({
-    format: 'crumbs-backup', formatVersion: 1, appVersion, exportedAt: nowIso(),
+    format: 'crumbs-backup', formatVersion: BACKUP_FORMAT, appVersion, exportedAt: nowIso(),
     data: { ...library, media: photos.map(({ data, ...photo }) => ({ ...photo, base64: encode(data) })) },
   })
   const blob = new Blob([JSON.stringify(file)], { type: 'application/json' })
@@ -97,7 +104,7 @@ export async function inspectBackup(file: Blob): Promise<CheckedBackup> {
   }
   const head = z.object({ format: z.literal('crumbs-backup'), formatVersion: z.number() }).safeParse(json)
   assertValid(head.success, 'This file is not a Crumbs backup.')
-  assertValid(head.data!.formatVersion <= 1, 'This backup comes from a newer Crumbs. Update the app first.')
+  assertValid(head.data!.formatVersion <= BACKUP_FORMAT, 'This backup comes from a newer Crumbs. Update the app first.')
   const result = fileSchema.safeParse(json)
   if (!result.success) throw new Error(`The backup has a value that is not valid (${result.error.issues[0]?.path.join('.') || 'file'}).`)
   const { data: { media, ...library }, exportedAt, appVersion } = result.data
@@ -111,11 +118,12 @@ export async function inspectBackup(file: Blob): Promise<CheckedBackup> {
 /** Replaces the library in one transaction: either all of it changes or none of it does. */
 export function replaceLibrary(db: CrumbsDatabase, library: LibraryData, media: Media[], reason: string) {
   return whileReplacing(db, () =>
-    db.transaction('rw', [db.recipes, db.recipeVersions, db.auditLog, db.media, db.drafts], async () => {
-      await Promise.all([db.recipes.clear(), db.recipeVersions.clear(), db.auditLog.clear(), db.drafts.clear()])
+    db.transaction('rw', [db.recipes, db.recipeVersions, db.auditLog, db.importSources, db.media, db.drafts], async () => {
+      await Promise.all([db.recipes.clear(), db.recipeVersions.clear(), db.auditLog.clear(), db.importSources.clear(), db.drafts.clear()])
       await db.recipes.bulkAdd(library.recipes)
       await db.recipeVersions.bulkAdd(library.recipeVersions)
       await db.auditLog.bulkAdd(library.auditLog)
+      await db.importSources.bulkAdd(library.importSources)
       await db.media.bulkPut(media)
       await db.auditLog.add(audit('library.restored', 'library', reason))
     }))

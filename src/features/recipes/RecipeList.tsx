@@ -43,7 +43,7 @@ export function RecipeList() {
   </>
 
   return <>
-    <div className="row between"><h1>Recipes</h1><a className="btn main" href="#new-recipe"><Icon name="plus" />New recipe</a></div>
+    <div className="row between"><h1>Recipes</h1><a className="btn main" href="#add-recipe"><Icon name="plus" />New recipe</a></div>
     <div className="find">
       <input type="search" value={filters.query} onChange={event => change({ query: event.target.value })}
         placeholder="Name or ingredient" aria-label="Search recipes" />
@@ -69,6 +69,6 @@ export function RecipeList() {
       : all.length ? <div className="empty"><h2>No recipes match</h2><p className="soft">Try another word or clear the filters.</p>
         <button className="btn" onClick={() => change(NO_FILTERS)}>Clear filters</button></div>
       : <div className="empty"><h2>Your library is empty</h2><p className="soft">Add the recipe you bake most often to start.</p>
-        <a className="btn main" href="#new-recipe"><Icon name="plus" />New recipe</a></div>}
+        <a className="btn main" href="#add-recipe"><Icon name="plus" />New recipe</a></div>}
   </>
 }

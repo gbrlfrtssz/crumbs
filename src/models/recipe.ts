@@ -19,13 +19,16 @@ const filled = (max: number) => z.string().max(max).refine(value => value.trim()
 export const ingredientSchema = z.object({
   id: uuid,
   name: filled(120),
-  grams: z.number().positive().max(1_000_000),
+  /** Null means "as needed": listed, but left out of every calculation. */
+  grams: z.number().positive().max(1_000_000).nullable(),
   kind: z.enum(kinds),
   /** Only for starters: water as a percentage of flour. */
   starterHydration: z.number().min(1).max(1000).optional(),
   /** The amount as written in the source, when the recipe was imported. */
   originalText: z.string().max(200).optional(),
   conversion: z.enum(['exact', 'approximate']),
+  /** The part of the recipe it belongs to, such as "For the crust". */
+  part: filled(80).optional(),
 }).strict()
 
 export const stepSchema = z.object({ id: uuid, text: filled(4000) }).strict()
@@ -34,7 +37,7 @@ export const contentSchema = z.object({
   title: filled(120),
   description: z.string().max(300),
   difficulty: z.enum(DIFFICULTIES),
-  totalMinutes: z.number().int().min(1).max(100_000),
+  totalMinutes: z.number().int().min(1).max(100_000).nullable(),
   ovenC: z.number().min(0).max(1000).nullable(),
   yieldText: z.string().max(60),
   ingredients: z.array(ingredientSchema).min(1).max(100),
@@ -67,6 +70,18 @@ export const auditSchema = z.object({
   entityId: z.string().max(80), reason: z.string().max(300),
 }).strict()
 
+export const IMPORT_ORIGINS = { text: 'Pasted text', pdf: 'PDF', photo: 'Photo, read by Claude', ai: 'AI draft, not tested' } as const
+export type ImportOrigin = keyof typeof IMPORT_ORIGINS
+
+/** Where an imported recipe came from, word for word. Never changed after saving. */
+export const importSourceSchema = z.object({
+  id: uuid, recipeId: uuid, importedAt: date, origin: z.enum(Object.keys(IMPORT_ORIGINS) as [ImportOrigin, ...ImportOrigin[]]),
+  text: z.string().min(1).max(60_000), cups: z.enum(['au', 'us']),
+  warnings: z.array(z.object({ title: z.string().max(120), detail: z.string().max(4000) }).strict()).max(60),
+}).strict()
+export type ImportSource = z.infer<typeof importSourceSchema>
+export type ImportWarning = ImportSource['warnings'][number]
+
 export type Ingredient = z.infer<typeof ingredientSchema>
 export type RecipeContent = z.infer<typeof contentSchema>
 export type Recipe = z.infer<typeof recipeSchema>
@@ -83,6 +98,9 @@ export interface Media {
 
 export interface DraftIngredient {
   id: string; name: string; grams: string; kind: IngredientKind; kindChosen: boolean; starterHydration: string
+  asNeeded?: boolean
+  /** Null or missing means no part. An empty string is a part still being named. */
+  part?: string | null
 }
 export interface RecipeDraft {
   /** The recipe id, or "new". */

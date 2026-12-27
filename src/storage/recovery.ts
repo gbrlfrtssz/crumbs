@@ -35,9 +35,10 @@ async function pointBeforeUpgrade(db: CrumbsDatabase, recovery: RecoveryDatabase
   const raw = await new Dexie(db.name).open()
   try {
     if (raw.verno >= SCHEMA_VERSION) return
-    const read = (table: string) => raw.table(table).toArray()
+    const read = async (table: string) => raw.tables.some(item => item.name === table) ? raw.table(table).toArray() : []
     await addPoint(recovery, {
       recipes: await read('recipes'), recipeVersions: await read('recipeVersions'), auditLog: await read('auditLog'),
+      importSources: await read('importSources'),
     }, 'before-update')
   } finally {
     raw.close()
