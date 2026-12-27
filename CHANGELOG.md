@@ -2,6 +2,16 @@
 
 Crumbs uses [Semantic Versioning](https://semver.org). `VERSION` is the single source for the number.
 
+## [0.12.0] - 2026-12-27
+
+Phase 3: Baking Profile and analysis
+
+### Added
+
+- A profile built from finished bakes: marks, hydration, dough temperature, rising pace, flours and equipment.
+- Patterns in your marks, tested against chance. They are called suggested or uncertain, never confirmed, and hidden when the bakes are too few.
+- What is missing in your records, and what each certainty label means.
+
 ## [0.11.0] - 2026-12-27
 
 Phase 3: Recipe Versioning
