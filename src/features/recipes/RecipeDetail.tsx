@@ -1,0 +1,126 @@
+import { useRef, useState } from 'react'
+import { bakersPercent, summarise } from '../../domain/bakers'
+import { formatDate, formatGrams, formatMinutes } from '../../domain/format'
+import { preparePhoto } from '../../integrations/photo'
+import { recipes } from '../../storage'
+import { ask, attempt, notify } from '../../ui/feedback'
+import { go, useLive } from '../../ui/hooks'
+import { Icon } from '../../ui/Icon'
+import { RecipeImage } from '../../ui/RecipeImage'
+
+export function RecipeDetail({ id }: { id: string }) {
+  const found = useLive(() => recipes.get(id), [id])
+  const [viewing, setViewing] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  if (found === undefined) return <p className="soft" role="status">Loading recipe…</p>
+  if (!found || found.recipe.deletedAt) return <div className="empty">
+    <h1>Recipe not found</h1><p className="soft">{found ? 'It is in Recently deleted, where you can restore it.' : 'It may be on another device.'}</p>
+    <a className="btn" href="#recipes">Go to recipes</a></div>
+
+  const { recipe, versions } = found
+  const version = versions.find(item => item.id === viewing) ?? found.version
+  const { content } = version
+  const dough = summarise(content.ingredients)
+  const sweets = recipe.category === 'Sweets'
+  const view = (versionId: string | null) => { setViewing(versionId); scrollTo(0, 0) }
+
+  const remove = () => attempt(async () => {
+    await recipes.setDeleted(id, true)
+    go('recipes')
+    notify('Recipe deleted.', { label: 'Undo', run: async () => { await recipes.setDeleted(id, false); go(`recipe-${id}`) } })
+  })
+  const makeCurrent = async (versionId: string, number: number) => {
+    if (!await ask(`Make ${number === 1 ? 'the original' : `version ${number}`} current?`,
+      'No version is deleted. You can switch back at any time.', 'Make current')) return
+    await attempt(async () => { await recipes.setCurrent(id, versionId); view(null); notify('Current version changed.') })
+  }
+  const addPhoto = async (file?: File) => {
+    if (!file) return
+    setBusy(true)
+    await attempt(async () => { await recipes.setPhoto(id, await preparePhoto(file)); notify('Photo added.') })
+    setBusy(false)
+    if (input.current) input.current.value = ''
+  }
+  const removePhoto = () => attempt(async () => {
+    const before = recipe.photoId
+    await recipes.setPhoto(id, null)
+    notify('Photo removed.', { label: 'Undo', run: () => recipes.setPhoto(id, before) })
+  })
+
+  const facts: [string, string][] = [
+    [formatMinutes(content.totalMinutes), 'Total time'],
+    [content.ovenC === null ? 'Not set' : `${content.ovenC}°C`, 'Oven'],
+    ...(sweets || dough.hydration === null ? [] : [[
+      `${dough.estimated ? '~' : ''}${dough.hydration.toFixed(1)}%`, dough.estimated ? 'Hydration, estimated' : 'Hydration',
+    ] as [string, string]]),
+    [`${formatGrams(dough.total)} g`, sweets ? 'Total weight' : 'Dough weight'],
+    [content.yieldText || 'Not set', 'Makes'],
+    [content.difficulty, 'Difficulty'],
+  ]
+
+  return <>
+    <a className="btn" href="#recipes"><Icon name="back" />Recipes</a>
+    {version.id !== recipe.currentVersionId && <div className="notice" style={{ margin: '14px 0 0' }}>
+      <span>You are viewing version {version.number}. Version {found.version.number} is current.</span>
+      <button className="btn" onClick={() => view(null)}>Back to current</button>
+    </div>}
+    <section className="top">
+      <div className="pic"><RecipeImage category={recipe.category} photoId={recipe.photoId} title={content.title} badge="always" /></div>
+      <div style={{ display: 'grid', gap: 14 }}>
+        <p className="soft">{recipe.category}</p>
+        <h1>{content.title}</h1>
+        {content.description && <p>{content.description}</p>}
+        {recipe.tags.length > 0 && <div className="row">{recipe.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div>}
+        <div className="row">
+          <a className="btn main" href={`#edit-${id}`}><Icon name="edit" />Edit</a>
+          <button className="btn" data-fav aria-pressed={recipe.favourite} onClick={() => attempt(() => recipes.setFavourite(id, !recipe.favourite))}>
+            <Icon name="star" />Favourite
+          </button>
+        </div>
+        <div className="row">
+          <input className="file" ref={input} id="photo" type="file" accept="image/*" disabled={busy} onChange={event => addPhoto(event.target.files?.[0])} />
+          <label className="btn" style={{ display: 'inline-flex' }} htmlFor="photo">{busy ? 'Adding photo…' : recipe.photoId ? 'Replace photo' : 'Add photo'}</label>
+          {recipe.photoId && <button className="btn" onClick={removePhoto}>Remove photo</button>}
+          <button className="btn bad" onClick={remove}>Delete</button>
+        </div>
+      </div>
+    </section>
+    <section className="facts" aria-label="Technical summary">{facts.map(([value, label]) => <div key={label}><b>{value}</b><small>{label}</small></div>)}</section>
+    <div className="two">
+      <section>
+        <h2>Ingredients</h2>
+        <table>
+          <thead><tr><th>Ingredient</th><th>Weight</th>{dough.flour > 0 && <th>Baker’s %</th>}</tr></thead>
+          <tbody>{content.ingredients.map(item => <tr key={item.id}>
+            <td>{item.name}
+              {item.kind === 'starter' && <><br /><span className="small soft">{item.starterHydration ?? 100}% hydration</span></>}
+              {item.originalText && <><br /><span className="small soft">Original: {item.originalText}</span></>}
+            </td>
+            <td>{item.conversion === 'approximate' ? '~' : ''}{formatGrams(item.grams)} g</td>
+            {dough.flour > 0 && <td>{bakersPercent(item.grams, dough.flour)!.toFixed(1)}%</td>}
+          </tr>)}</tbody>
+        </table>
+        {dough.flour > 0 && <p className="small soft" style={{ marginTop: 12 }}>
+          Percentages use {formatGrams(dough.flour)} g of total flour{dough.hasStarter && ', including the flour inside the starter'}.
+          {dough.estimated && !sweets && ' Hydration counts the water in milk and eggs, using typical values.'}
+        </p>}
+      </section>
+      <section><h2>Method</h2><ol className="steps">{content.steps.map(step => <li key={step.id}>{step.text}</li>)}</ol></section>
+    </div>
+    <section className="panel" style={{ marginTop: 34 }}>
+      <h2>Versions</h2>
+      <p className="soft" style={{ marginTop: 6 }}>Every edit is saved as a new version. The original never changes.</p>
+      <div className="vers">{[...versions].reverse().map(item => <div key={item.id}>
+        <span><strong>{item.number === 1 ? 'Original' : `Version ${item.number}`}</strong>{item.id === recipe.currentVersionId && <> <span className="tag">Current</span></>}
+          <br /><span className="small soft">{formatDate(item.createdAt)}{item.number > 1 && item.note && `, ${item.note}`}</span></span>
+        <span className="row">
+          {item.id === version.id ? <span className="small soft">Viewing</span>
+            : <button className="btn" aria-label={`View version ${item.number}`} onClick={() => view(item.id)}>View</button>}
+          {item.id !== recipe.currentVersionId && <button className="btn" aria-label={`Make version ${item.number} current`}
+            onClick={() => makeCurrent(item.id, item.number)}>Make current</button>}
+        </span>
+      </div>)}</div>
+    </section>
+  </>
+}

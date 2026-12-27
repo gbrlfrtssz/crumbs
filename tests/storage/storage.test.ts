@@ -1,0 +1,164 @@
+import 'fake-indexeddb/auto'
+import Dexie from 'dexie'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { newId, nowIso, type Media } from '../../src/models/recipe'
+import { createBackup, inspectBackup, readLibrary, replaceLibrary } from '../../src/storage/backup'
+import { CrumbsDatabase } from '../../src/storage/database'
+import { RecipeRepository } from '../../src/storage/recipes'
+import { addPoint, cleanPhotos, KEEP_POINTS, RecoveryDatabase, restorePoint, startStorage } from '../../src/storage/recovery'
+import { countryLoaf, meta } from '../fixtures'
+
+let db: CrumbsDatabase, recovery: RecoveryDatabase, repo: RecipeRepository, name: string
+beforeEach(async () => {
+  name = `test-${newId()}`
+  db = new CrumbsDatabase(name)
+  recovery = new RecoveryDatabase(`${name}-recovery`)
+  repo = new RecipeRepository(db)
+  await startStorage(db, recovery, '0.1.0')
+})
+afterEach(async () => { await db.delete(); await recovery.delete() })
+
+const photo = (): Media => {
+  const data = new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 250]).buffer
+  return { id: newId(), kind: 'photo', mime: 'image/jpeg', width: 3, height: 2, bytes: 6, createdAt: nowIso(), data }
+}
+const snapshot = async () => JSON.stringify([await readLibrary(db), await db.media.toCollection().primaryKeys()])
+
+describe('recipes', () => {
+  it('survives closing and opening the app', async () => {
+    const id = await repo.create(countryLoaf(), meta)
+    db.close()
+    db = new CrumbsDatabase(name)
+    await startStorage(db, recovery, '0.1.0')
+    expect((await new RecipeRepository(db).get(id))?.version.content.title).toBe('Country loaf')
+  })
+  it('adds a version on edit and leaves the original byte for byte the same', async () => {
+    const content = countryLoaf()
+    const id = await repo.create(content, meta)
+    const original = JSON.stringify((await repo.get(id))!.version)
+    expect(await repo.save(id, { ...content, ovenC: 250 }, meta, 'Hotter')).toEqual({ newVersion: 2 })
+    const found = (await repo.get(id))!
+    expect(found.version).toMatchObject({ number: 2, note: 'Hotter' })
+    expect(JSON.stringify(found.versions[0])).toBe(original)
+    await repo.setCurrent(id, found.recipe.originalVersionId)
+    await repo.save(id, { ...content, ovenC: 260 }, meta)
+    expect((await repo.get(id))!.versions.map(v => v.number)).toEqual([1, 2, 3])
+  })
+  it('does not add a version when only category or tags change', async () => {
+    const content = countryLoaf()
+    const id = await repo.create(content, meta)
+    expect(await repo.save(id, content, { category: 'Pizza', tags: [] })).toEqual({ newVersion: null })
+    expect((await repo.get(id))!.recipe).toMatchObject({ category: 'Pizza', revision: 2 })
+  })
+  it('refuses to change or delete a stored version', async () => {
+    const id = await repo.create(countryLoaf(), meta)
+    const version = (await repo.get(id))!.version
+    await expect(db.recipeVersions.update(version.id, { note: 'x' })).rejects.toThrow(/immutable/)
+    await expect(db.recipeVersions.put({ ...version, note: 'x' })).rejects.toThrow(/immutable/)
+    await expect(db.recipeVersions.delete(version.id)).rejects.toThrow(/cannot be deleted/)
+    await expect(db.recipeVersions.clear()).rejects.toThrow(/cannot be deleted/)
+    expect((await repo.get(id))!.version).toEqual(version)
+  })
+  it('writes nothing when a save fails half-way', async () => {
+    const before = await snapshot()
+    await expect(repo.create(countryLoaf(), { category: 'Nope' as never, tags: [] })).rejects.toThrow()
+    expect(await snapshot()).toBe(before)
+  })
+  it('deletes softly and restores with every version', async () => {
+    const id = await repo.create(countryLoaf(), meta)
+    await repo.save(id, countryLoaf({ title: 'Two' }), meta)
+    await repo.setDeleted(id, true)
+    expect([await repo.list(), await repo.list({ deleted: true })].map(l => l.length)).toEqual([0, 1])
+    await repo.setDeleted(id, false)
+    expect((await repo.get(id))!.versions).toHaveLength(2)
+    expect((await db.auditLog.toArray()).map(entry => entry.action).sort()).toEqual(['recipe.created', 'recipe.deleted', 'recipe.restored', 'recipe.versionSaved'])
+  })
+})
+
+describe('backup file', () => {
+  it('restores recipes, versions and photos exactly, on another device', async () => {
+    const id = await repo.create(countryLoaf(), meta)
+    await repo.save(id, countryLoaf({ title: 'Second' }), meta)
+    await repo.setPhoto(id, photo())
+    const before = await readLibrary(db), file = await createBackup(db, '0.1.0')
+    const other = new CrumbsDatabase(`${name}-other`)
+    const checked = await inspectBackup(file)
+    await replaceLibrary(other, checked.library, checked.media, 'test')
+    const after = await readLibrary(other)
+    expect(after.recipes).toEqual(before.recipes)
+    expect(after.recipeVersions).toEqual(expect.arrayContaining(before.recipeVersions))
+    expect([...new Uint8Array((await other.media.toArray())[0]!.data)]).toEqual([255, 216, 255, 1, 2, 250])
+    await other.delete()
+  })
+  it('refuses damaged files without touching the library', async () => {
+    const id = await repo.create(countryLoaf(), meta)
+    await repo.setPhoto(id, photo())
+    const text = await (await createBackup(db, '0.1.0')).text(), before = await snapshot()
+    const broken = (edit: (data: any) => void) => { const data = JSON.parse(text); edit(data); return JSON.stringify(data) }
+    const files = [
+      '', text.slice(0, -40), '{"format":"other"}', broken(d => { d.formatVersion = 2 }), broken(d => { d.data.recipeVersions = [] }),
+      broken(d => { d.data.media = [] }), broken(d => { d.data.media[0].base64 = 'AAAA' }), broken(d => { d.data.recipeVersions[0].content.ingredients[0].grams = -1 }),
+      broken(d => { d.data.recipes.push(d.data.recipes[0]) }), broken(d => { d.data.recipes[0].extra = '<script>' }),
+    ]
+    for (const file of files) await expect(inspectBackup(new Blob([file]))).rejects.toThrow()
+    expect(await snapshot()).toBe(before)
+  })
+  it('keeps the old library when a restore is interrupted', async () => {
+    await repo.create(countryLoaf(), meta)
+    const before = await snapshot(), { library } = await inspectBackup(await createBackup(db, '0.1.0'))
+    const twice = { ...library, recipeVersions: [...library.recipeVersions, library.recipeVersions[0]!] }
+    await expect(replaceLibrary(db, twice, [], 'test')).rejects.toThrow()
+    expect(await snapshot()).toBe(before)
+    await expect(db.recipeVersions.clear()).rejects.toThrow(/cannot be deleted/)
+  })
+})
+
+describe('recovery points', () => {
+  it('goes back to a point and keeps the state it replaced', async () => {
+    const id = await repo.create(countryLoaf(), meta)
+    await addPoint(recovery, await readLibrary(db), 'daily')
+    await repo.save(id, countryLoaf({ title: 'Changed' }), meta)
+    const point = (await recovery.points.toArray())[0]!
+    await restorePoint(db, recovery, point.id)
+    expect((await repo.get(id))!.version.content.title).toBe('Country loaf')
+    const undo = (await recovery.points.toArray()).find(p => p.reason === 'before-restore')!
+    await restorePoint(db, recovery, undo.id)
+    expect((await repo.get(id))!.version.content.title).toBe('Changed')
+  })
+  it('makes one a day, one before an app update, and keeps the last seven', async () => {
+    await repo.create(countryLoaf(), meta)
+    await startStorage(db, recovery, '0.1.0')
+    await startStorage(db, recovery, '0.1.0')
+    expect(await recovery.points.count()).toBe(1)
+    await startStorage(db, recovery, '0.2.0')
+    expect((await recovery.points.toArray()).map(p => p.reason).sort()).toEqual(['before-update', 'daily'])
+    for (let i = 0; i < 10; i++) await addPoint(recovery, await readLibrary(db), 'daily')
+    expect(await recovery.points.count()).toBe(KEEP_POINTS)
+  })
+  it('copies the library before the database structure changes', async () => {
+    const id = await repo.create(countryLoaf(), meta)
+    const library = await readLibrary(db), settings = await db.settings.toArray()
+    await db.delete()
+    const older = new Dexie(name)
+    older.version(0.5).stores({ recipes: 'id', recipeVersions: 'id', auditLog: 'id', settings: 'id' })
+    await older.table('recipes').bulkAdd(library.recipes)
+    await older.table('recipeVersions').bulkAdd(library.recipeVersions)
+    await older.table('settings').bulkAdd(settings)
+    older.close()
+    db = new CrumbsDatabase(name)
+    await startStorage(db, recovery, '0.1.0')
+    expect((await recovery.points.toArray()).some(p => p.reason === 'before-update' && p.recipes === 1)).toBe(true)
+    expect((await new RecipeRepository(db).get(id))?.version.content.title).toBe('Country loaf')
+  })
+  it('removes a photo only when nothing uses it', async () => {
+    const id = await repo.create(countryLoaf(), meta), first = photo()
+    await repo.setPhoto(id, first)
+    await addPoint(recovery, await readLibrary(db), 'daily')
+    await repo.setPhoto(id, null)
+    await cleanPhotos(db, recovery)
+    expect(await db.media.count()).toBe(1)
+    await recovery.points.clear()
+    await cleanPhotos(db, recovery)
+    expect(await db.media.count()).toBe(0)
+  })
+})

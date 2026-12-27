@@ -1,0 +1,82 @@
+// Recovery points live in their own database, so a problem in the main one cannot take them down.
+// They hold recipes and versions. Photos stay in the main database while a point still uses them.
+import Dexie, { type EntityTable } from 'dexie'
+import { newId, nowIso } from '../models/recipe'
+import { checkLibrary, librarySchema, readLibrary, replaceLibrary, type LibraryData } from './backup'
+import { defaultSettings, SCHEMA_VERSION, type CrumbsDatabase } from './database'
+
+export const KEEP_POINTS = 7
+export type RecoveryReason = 'daily' | 'before-update' | 'before-restore'
+export interface RecoveryPoint { id: string; at: string; day: string; reason: RecoveryReason; recipes: number; library: LibraryData }
+
+export class RecoveryDatabase extends Dexie {
+  points!: EntityTable<RecoveryPoint, 'id'>
+  constructor(name = 'crumbs-recovery') {
+    super(name)
+    this.version(1).stores({ points: 'id, at' })
+  }
+}
+
+const localDay = (date = new Date()) => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+  .map(part => String(part).padStart(2, '0')).join('-')
+
+export async function addPoint(recovery: RecoveryDatabase, library: LibraryData, reason: RecoveryReason) {
+  if (!library.recipes.length) return
+  await recovery.transaction('rw', recovery.points, async () => {
+    await recovery.points.add({ id: newId(), at: nowIso(), day: localDay(), reason, recipes: library.recipes.length, library })
+    const old = await recovery.points.orderBy('at').reverse().offset(KEEP_POINTS).primaryKeys()
+    await recovery.points.bulkDelete(old)
+  })
+}
+
+/** Copies the library before Dexie changes the database structure. */
+async function pointBeforeUpgrade(db: CrumbsDatabase, recovery: RecoveryDatabase) {
+  if (!(await Dexie.exists(db.name))) return
+  const raw = await new Dexie(db.name).open()
+  try {
+    if (raw.verno >= SCHEMA_VERSION) return
+    const read = (table: string) => raw.table(table).toArray()
+    await addPoint(recovery, {
+      recipes: await read('recipes'), recipeVersions: await read('recipeVersions'), auditLog: await read('auditLog'),
+    }, 'before-update')
+  } finally {
+    raw.close()
+  }
+}
+
+export async function startStorage(db: CrumbsDatabase, recovery: RecoveryDatabase, appVersion: string) {
+  await pointBeforeUpgrade(db, recovery)
+  await db.open()
+  const settings = await db.settings.get('local')
+  if (!settings) await db.settings.add(defaultSettings(appVersion))
+  else if (settings.appVersion !== appVersion) {
+    await addPoint(recovery, await readLibrary(db), 'before-update')
+    await db.settings.update('local', { appVersion })
+  }
+  const today = localDay()
+  if (!(await recovery.points.filter(point => point.day === today && point.reason === 'daily').count())) {
+    await addPoint(recovery, await readLibrary(db), 'daily')
+  }
+  await cleanPhotos(db, recovery)
+}
+
+export async function restorePoint(db: CrumbsDatabase, recovery: RecoveryDatabase, id: string) {
+  const point = await recovery.points.get(id)
+  if (!point) throw new Error('That recovery point no longer exists.')
+  const library = librarySchema.parse(point.library)
+  checkLibrary(library)
+  await addPoint(recovery, await readLibrary(db), 'before-restore')
+  const stored = new Set(await db.media.toCollection().primaryKeys())
+  const recipes = library.recipes.map(recipe => recipe.photoId && !stored.has(recipe.photoId) ? { ...recipe, photoId: null } : recipe)
+  await replaceLibrary(db, { ...library, recipes }, [], `Recovery point from ${point.at}`)
+}
+
+/** Removes photos that no recipe and no recovery point uses. */
+export async function cleanPhotos(db: CrumbsDatabase, recovery: RecoveryDatabase) {
+  const points = await recovery.points.toArray()
+  const kept = points.flatMap(point => point.library.recipes.map(recipe => recipe.photoId))
+  await db.transaction('rw', [db.media, db.recipes], async () => {
+    const used = new Set([...kept, ...(await db.recipes.toArray()).map(recipe => recipe.photoId)])
+    await db.media.bulkDelete((await db.media.toCollection().primaryKeys()).filter(id => !used.has(id)))
+  })
+}

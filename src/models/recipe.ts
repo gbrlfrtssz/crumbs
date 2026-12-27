@@ -1,0 +1,101 @@
+import { z } from 'zod'
+
+export const CATEGORIES = ['Sourdough', 'Flatbread', 'Pizza', 'Rolls & bagels', 'Enriched', 'Sweets'] as const
+export const DIFFICULTIES = ['Easy', 'Medium', 'Hard'] as const
+export const INGREDIENT_KINDS = {
+  flour: 'Flour', water: 'Water', starter: 'Starter', milk: 'Milk', egg: 'Egg',
+  salt: 'Salt', yeast: 'Yeast', fat: 'Fat', sugar: 'Sugar', other: 'Other',
+} as const
+
+export type Category = (typeof CATEGORIES)[number]
+export type Difficulty = (typeof DIFFICULTIES)[number]
+export type IngredientKind = keyof typeof INGREDIENT_KINDS
+
+const kinds = Object.keys(INGREDIENT_KINDS) as [IngredientKind, ...IngredientKind[]]
+const uuid = z.uuid()
+const date = z.iso.datetime()
+const filled = (max: number) => z.string().max(max).refine(value => value.trim().length > 0, 'Cannot be empty')
+
+export const ingredientSchema = z.object({
+  id: uuid,
+  name: filled(120),
+  grams: z.number().positive().max(1_000_000),
+  kind: z.enum(kinds),
+  /** Only for starters: water as a percentage of flour. */
+  starterHydration: z.number().min(1).max(1000).optional(),
+  /** The amount as written in the source, when the recipe was imported. */
+  originalText: z.string().max(200).optional(),
+  conversion: z.enum(['exact', 'approximate']),
+}).strict()
+
+export const stepSchema = z.object({ id: uuid, text: filled(4000) }).strict()
+
+export const contentSchema = z.object({
+  title: filled(120),
+  description: z.string().max(300),
+  difficulty: z.enum(DIFFICULTIES),
+  totalMinutes: z.number().int().min(1).max(100_000),
+  ovenC: z.number().min(0).max(1000).nullable(),
+  yieldText: z.string().max(60),
+  ingredients: z.array(ingredientSchema).min(1).max(100),
+  steps: z.array(stepSchema).min(1).max(100),
+}).strict()
+
+/** Fields every record carries so sync and multi-user can be added without a rewrite. */
+const base = {
+  id: uuid, ownerId: z.string().min(1).max(80), deviceId: uuid,
+  revision: z.number().int().min(1), createdAt: date, updatedAt: date, deletedAt: date.nullable(),
+}
+
+export const recipeSchema = z.object({
+  ...base,
+  category: z.enum(CATEGORIES),
+  tags: z.array(filled(30)).max(12),
+  favourite: z.boolean(),
+  photoId: uuid.nullable(),
+  originalVersionId: uuid,
+  currentVersionId: uuid,
+}).strict()
+
+export const versionSchema = z.object({
+  id: uuid, recipeId: uuid, ownerId: z.string().min(1).max(80), deviceId: uuid,
+  number: z.number().int().min(1), createdAt: date, note: z.string().max(120), content: contentSchema,
+}).strict()
+
+export const auditSchema = z.object({
+  id: uuid, at: date, actor: z.enum(['user', 'system']), action: z.string().max(60),
+  entityId: z.string().max(80), reason: z.string().max(300),
+}).strict()
+
+export type Ingredient = z.infer<typeof ingredientSchema>
+export type RecipeContent = z.infer<typeof contentSchema>
+export type Recipe = z.infer<typeof recipeSchema>
+export type RecipeVersion = z.infer<typeof versionSchema>
+export type AuditEntry = z.infer<typeof auditSchema>
+
+export interface RecipeMeta { category: Category; tags: string[] }
+export interface LibraryItem { recipe: Recipe; version: RecipeVersion }
+
+export interface Media {
+  id: string; kind: 'photo'; mime: 'image/jpeg'; width: number; height: number
+  bytes: number; createdAt: string; data: ArrayBuffer
+}
+
+export interface DraftIngredient {
+  id: string; name: string; grams: string; kind: IngredientKind; kindChosen: boolean; starterHydration: string
+}
+export interface RecipeDraft {
+  /** The recipe id, or "new". */
+  id: string; updatedAt: string
+  title: string; description: string; category: Category; tags: string; difficulty: Difficulty
+  hours: string; minutes: string; oven: string; yieldText: string; note: string
+  ingredients: DraftIngredient[]; steps: { id: string; text: string }[]
+}
+
+export interface Settings {
+  id: 'local'; deviceId: string; appVersion: string; units: 'metric'
+  sidebarCollapsed: boolean; lastBackupAt: string | null; createdAt: string
+}
+
+export const newId = () => crypto.randomUUID()
+export const nowIso = () => new Date().toISOString()

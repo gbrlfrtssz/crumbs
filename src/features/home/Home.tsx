@@ -1,0 +1,34 @@
+import { db, recipes } from '../../storage'
+import { useLive } from '../../ui/hooks'
+import { Icon } from '../../ui/Icon'
+import { Illustration, RecipeImage } from '../../ui/RecipeImage'
+import { RecipeCard } from '../recipes/RecipeCard'
+
+const WEEK = 7 * 24 * 60 * 60 * 1000
+
+export function Home() {
+  const all = useLive(() => recipes.list(), [])
+  const settings = useLive(async () => (await db.settings.get('local')) ?? null, [])
+  if (!all || !settings) return <p className="soft" role="status">Loading…</p>
+  const sorted = [...all].sort((a, b) => b.recipe.createdAt.localeCompare(a.recipe.createdAt))
+  const lead = sorted.find(item => item.recipe.favourite) ?? sorted[0]
+  const last = settings.lastBackupAt
+  const changed = all.some(item => !last || item.recipe.updatedAt > last)
+  const remind = all.length > 0 && changed && (!last || Date.now() - Date.parse(last) > WEEK)
+  return <>
+    {remind && <div className="notice"><span>{last ? 'Your last backup file is over a week old.' : 'Your recipes only exist on this device. Save a backup file.'}</span>
+      <a className="btn" href="#about">Back up</a></div>}
+    <section className="hero">
+      <div><h1>What are we baking?</h1>
+        {lead ? <><p>{lead.version.content.title} is {lead.recipe.favourite ? 'one of your favourites' : 'in your library'}. {lead.version.content.description}</p>
+          <a className="btn" href={`#recipe-${lead.recipe.id}`}>Open recipe</a></>
+          : <><p>Start with the recipe you bake most often. It stays on this device and works offline.</p>
+            <a className="btn" href="#new-recipe">Add your first recipe</a></>}
+      </div>
+      {lead ? <RecipeImage category={lead.recipe.category} photoId={lead.recipe.photoId} title={lead.version.content.title} badge="none" /> : <Illustration category="Sourdough" />}
+    </section>
+    {all.length > 0 && <><div className="row between"><h2>Your recipes</h2><div className="row">
+      <a className="btn" href="#recipes">See all {all.length}</a><a className="btn main" href="#new-recipe"><Icon name="plus" />New recipe</a></div></div>
+      <div className="grid">{sorted.slice(0, 3).map(item => <RecipeCard key={item.recipe.id} item={item} />)}</div></>}
+  </>
+}

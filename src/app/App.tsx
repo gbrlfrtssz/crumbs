@@ -1,0 +1,70 @@
+import { Component, useEffect, useRef, type ReactNode } from 'react'
+import { Activity } from '../features/activity/Activity'
+import { Home } from '../features/home/Home'
+import { Planner } from '../features/planner/Planner'
+import { RecipeDetail } from '../features/recipes/RecipeDetail'
+import { RecipeEditor } from '../features/recipes/RecipeEditor'
+import { RecipeList } from '../features/recipes/RecipeList'
+import { Settings } from '../features/settings/Settings'
+import { Starters } from '../features/starters/Starters'
+import { db } from '../storage'
+import { Feedback, messageOf } from '../ui/feedback'
+import { useLive, useRoute } from '../ui/hooks'
+import { Icon } from '../ui/Icon'
+
+const NAV = [['home', 'Home'], ['recipes', 'Recipes'], ['starters', 'Starters'], ['planner', 'Planner'], ['activity', 'Activity']] as const
+
+function screen(route: string): [section: string, view: ReactNode] {
+  const [, action, id] = /^(recipe|edit)-([0-9a-f-]{36})$/.exec(route) ?? []
+  if (action === 'recipe') return ['recipes', <RecipeDetail key={id} id={id!} />]
+  if (action === 'edit') return ['recipes', <RecipeEditor key={id} id={id!} />]
+  switch (route) {
+    case 'new-recipe': return ['recipes', <RecipeEditor key="new" id={null} />]
+    case 'recipes': return ['recipes', <RecipeList />]
+    case 'starters': return ['starters', <Starters />]
+    case 'planner': return ['planner', <Planner />]
+    case 'activity': return ['activity', <Activity />]
+    case 'about': return ['about', <Settings />]
+    default: return ['home', <Home />]
+  }
+}
+
+class ScreenGuard extends Component<{ children: ReactNode }, { error: unknown }> {
+  state = { error: null as unknown }
+  static getDerivedStateFromError(error: unknown) { return { error } }
+  render() {
+    return this.state.error ? <div className="empty"><h1>This screen could not open</h1><p>{messageOf(this.state.error)}</p>
+      <button className="btn" onClick={() => location.reload()}>Reload Crumbs</button></div> : this.props.children
+  }
+}
+
+export function App() {
+  const route = useRoute()
+  const settings = useLive(async () => (await db.settings.get('local')) ?? null, [])
+  const main = useRef<HTMLElement>(null)
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) { first.current = false; return }
+    scrollTo(0, 0)
+    main.current?.focus({ preventScroll: true })
+  }, [route])
+  const [section, view] = screen(route)
+  const slim = settings?.sidebarCollapsed ?? false
+  return <>
+    <a className="skip btn" href="#main" onClick={event => { event.preventDefault(); main.current?.focus() }}>Skip to content</a>
+    <div className={slim ? 'shell slim' : 'shell'}>
+      <div className="phonebar"><span>Crumbs</span><a href="#about">Settings, v{__APP_VERSION__}</a></div>
+      <nav aria-label="Main">
+        <div className="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 19C3 10 9 6 16 6s13 4 13 13c0 5-6 7-13 7S3 24 3 19z" fill="#f6cf65" /><path d="M9 19c3-6 8-8 14-8M14 22c2-4 5-6 10-6" fill="none" stroke="#5a1a2b" strokeWidth="2.4" strokeLinecap="round" /></svg><span>Crumbs</span></div>
+        {NAV.map(([key, label]) => <a key={key} href={`#${key}`} aria-label={label} aria-current={section === key ? 'page' : undefined}><Icon name={key} /><span>{label}</span></a>)}
+        <div className="foot">
+          <a href="#about" aria-label="Settings" aria-current={section === 'about' ? 'page' : undefined}><Icon name="about" /><span>Settings</span></a>
+          <button className="fold" aria-label={slim ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => db.settings.update('local', { sidebarCollapsed: !slim })}><Icon name="fold" /><span>Collapse</span></button>
+          <div className="ver">v{__APP_VERSION__}</div>
+        </div>
+      </nav>
+      <main ref={main} tabIndex={-1} style={{ outline: 0 }}><ScreenGuard key={route}>{view}</ScreenGuard></main>
+    </div>
+    <Feedback />
+  </>
+}
