@@ -2,6 +2,19 @@
 
 Crumbs uses [Semantic Versioning](https://semver.org). `VERSION` is the single source for the number.
 
+## [0.16.0] - 2026-12-31
+
+### Added
+
+- Edit times: correct when a starter was fed, peaked and started to fall, or remove a peak or fall. Old peaks and falls have a Correct button in the history. The old records are kept.
+- The time it started to fall shows at the top of the starter page.
+- Tapping the name Crumbs goes to the home screen.
+
+### Changed
+
+- The feeding time is the first field of the feeding form.
+- Backup format 9. A device on an older version asks for an update before it syncs again.
+
 ## [0.15.0] - 2026-12-27
 
 Phase 3: Cloud Sync

@@ -53,11 +53,12 @@ function Form({ file: { starter, feedings }, old }: { file: StarterFile; old: Fe
   return <>
     <a className="btn" href={`#starter-${starter.id}`}><Icon name="back" />{starter.name}</a><h1 style={{ margin: '16px 0 22px' }}>{old ? 'Correct feeding' : `Feed ${starter.name}`}</h1>
     <form onSubmit={save} noValidate>{error && <div className="err" role="alert">{error}</div>}
+      <label style={{ maxWidth: 320 }}>When<input type="datetime-local" value={when} onChange={event => setWhen(event.target.value)} /></label>
+      {!old && <p className="small soft" style={{ marginTop: -16 }}>Fed it earlier? Set the time here. Leave it empty to use the time you save.</p>}
       <fieldset><legend>What went in, in grams</legend><div className="three">{text('s', 'Starter kept', { inputMode: 'decimal' })}{text('f', 'Flour', { inputMode: 'decimal' })}{text('w', 'Water', { inputMode: 'decimal' })}</div>
         {flour > 0 && water > 0 && <p className="small">Total: <strong>{Math.round((parseNumber(form.s) ?? 0) + flour + water)} g</strong>. Hydration of this feed: <strong>{(water / flour * 100).toFixed(0)}%</strong></p>}</fieldset>
-      <fieldset><legend>Details, all optional</legend><div className="cols">{text('flour', 'Flour', { maxLength: 200 })}{text('temp', 'Temperature, °C', { inputMode: 'decimal' })}{text('height', 'Height after feeding, mm', { inputMode: 'numeric' })}
-        <label>When<input type="datetime-local" value={when} onChange={event => setWhen(event.target.value)} /></label></div>
-        <p className="small soft">Leave "When" empty to use the time you save. The height lets Crumbs work out the growth.</p>
+      <fieldset><legend>Details, all optional</legend><div className="cols">{text('flour', 'Flour', { maxLength: 200 })}{text('temp', 'Temperature, °C', { inputMode: 'decimal' })}{text('height', 'Height after feeding, mm', { inputMode: 'numeric' })}</div>
+        <p className="small soft">The height lets Crumbs work out the growth.</p>
         <label>Note<textarea value={form.note} maxLength={1000} onChange={event => setForm({ ...form, note: event.target.value })} /></label></fieldset>
       <div className="bar row"><button className="btn main">{old ? 'Save correction' : 'Save feeding'}</button>
         {old && <button type="button" className="btn bad" onClick={() => attempt(async () => { await starters.cancelFeeding(old); notify('Feeding removed. The record is kept in backups.'); go(`starter-${starter.id}`) })}>Remove feeding</button>}</div></form>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeHours, currentFeedings, feedFor, feedSize, growth, hydrationOf, paceAt, peakModel, starterStatus } from '../../src/domain/starters'
+import { activeHours, currentFeedings, feedFor, feedMarks, feedSize, growth, hydrationOf, paceAt, peakModel, starterStatus, timesProblem } from '../../src/domain/starters'
 import { calendarText } from '../../src/integrations/calendar'
 import { newId } from '../../src/models/recipe'
 import type { Feeding, Observation, Starter } from '../../src/models/starter'
@@ -29,6 +29,17 @@ describe('starter estimates', () => {
   })
   it('counts a peak recorded after the last tick of the screen clock', () => {
     expect(status(5.99, [feed(0)], [seen(6, 'peak')]).peakedAt).toBe(T0 + 6 * HOUR)
+  })
+  it('checks edited times against the feed, the next feed and the clock', () => {
+    const first = feed(0), feeds = [first, feed(24)], marks = feedMarks(first, feeds, [seen(8, 'peak'), seen(10, 'falling'), seen(30, 'peak')])
+    expect(marks.times).toEqual({ fedAt: T0, peakAt: T0 + 8 * HOUR, fellAt: T0 + 10 * HOUR })
+    const check = (fed: number, peak: number | null, fall: number | null, now = 40) => timesProblem({ fedAt: T0 + fed * HOUR, peakAt: peak === null ? null : T0 + peak * HOUR, fellAt: fall === null ? null : T0 + fall * HOUR }, marks, T0 + now * HOUR)
+    expect([check(-1, 6, 7), check(0, null, null), check(0, null, 5)]).toEqual([null, null, null])
+    expect(check(9, 8, 10)).toMatch(/after the feeding/)
+    expect(check(0, 8, 7)).toMatch(/before its peak/)
+    expect(check(0, 25, null)).toMatch(/next feeding/)
+    expect(check(0, 8, null, 5)).toMatch(/future/)
+    expect(check(NaN, null, null)).toMatch(/Check/)
   })
   it('learns only after three peaks', () => {
     const feeds = [0, 24, 48].map(at => feed(at)), peaks = [4, 28.5, 51.5].map(at => seen(at, 'peak'))

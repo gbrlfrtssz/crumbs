@@ -10,6 +10,7 @@ import { go, useLive } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { Jar } from '../../ui/Jar'
 import { formatSpan, formatWhen, useNow } from '../../ui/time'
+import { EditTimes } from './EditTimes'
 import { ratioText, StarterStatusLine } from './StarterStatusLine'
 
 const EMPTY = { heightMm: '', tempC: '', bubbles: '', consistency: '', aroma: '', note: '' }
@@ -20,6 +21,7 @@ export function StarterDetail({ id }: { id: string }) {
   const now = useNow()
   const [checking, setChecking] = useState(false)
   const [form, setForm] = useState(EMPTY)
+  const [editing, setEditing] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [need, setNeed] = useState('')
   if (file === undefined) return <p className="soft" role="status">Loading starter…</p>
@@ -57,10 +59,12 @@ export function StarterDetail({ id }: { id: string }) {
     <option value="">Not noted</option>{options.map(option => <option key={option}>{option}</option>)}</select></label>
   const box = (key: 'heightMm' | 'tempC', label: string) => <label>{label}<input inputMode="decimal" value={form[key]} onChange={event => setForm({ ...form, [key]: event.target.value })} /></label>
   const fedSinceFridge = starter.reactivatingSince !== null && feeds[0] !== undefined && feeds[0].at > starter.reactivatingSince
+  const edited = feeds.find(feed => feed.id === editing)
+  const feedOf = (at: string) => feeds.find(feed => feed.at <= at)?.id ?? null
   const history = [
-    ...feeds.map(feed => ({ id: feed.id, at: feed.at, title: `Fed ${feed.starterGrams} g with ${feed.flourGrams} g flour and ${feed.waterGrams} g water`, edit: true,
+    ...feeds.map(feed => ({ id: feed.id, at: feed.at, title: `Fed ${feed.starterGrams} g with ${feed.flourGrams} g flour and ${feed.waterGrams} g water`, edit: true, times: null as string | null,
       text: [feed.flour, feed.tempC !== null && `${feed.tempC}°C`, feed.startHeightMm && `${feed.startHeightMm} mm high`, feed.note].filter(Boolean).join(', ') })),
-    ...observations.map(item => ({ id: item.id, at: item.at, title: EVENTS[item.kind], edit: false,
+    ...observations.map(item => ({ id: item.id, at: item.at, title: EVENTS[item.kind], edit: false, times: item.kind === 'peak' || item.kind === 'falling' ? feedOf(item.at) : null,
       text: [item.heightMm && `${item.heightMm} mm`, item.tempC !== null && `${item.tempC}°C`, item.bubbles && `Bubbles: ${item.bubbles.toLowerCase()}`, item.consistency, item.aroma && `Smell: ${item.aroma.toLowerCase()}`, item.note].filter(Boolean).join(', ') })),
   ].sort((a, b) => b.at.localeCompare(a.at))
 
@@ -71,10 +75,12 @@ export function StarterDetail({ id }: { id: string }) {
         <div className="row"><a className="btn main" href={`#feed-${id}`}>Feed</a><button className="btn" aria-expanded={checking} onClick={() => setChecking(!checking)}>Check on it</button>
           <button className="btn" aria-pressed={cold} onClick={() => attempt(async () => { await starters.moveFridge(id, !cold); notify(cold ? 'Out of the fridge. Follow the steps to wake it up.' : `In the fridge. Next feeding in ${starter.fridgeEveryDays} days.`) })}>{cold ? 'Take out of fridge' : 'Put in fridge'}</button></div>
         {status.feed && !cold && <div className="row"><button className="btn" disabled={status.peakedAt !== null} onClick={() => record('peak', 'Peak saved. It helps the next estimates.')}>{status.peakedAt === null ? 'It is at its peak now' : 'Peak marked'}</button>
-          <button className="btn" onClick={() => record('falling', 'Saved. It started to fall.')}>It started to fall</button></div>}
+          <button className="btn" disabled={status.fellAt !== null} onClick={() => record('falling', 'Saved. It started to fall.')}>{status.fellAt === null ? 'It started to fall' : 'Fall marked'}</button></div>}
+        {status.feed && <div className="row"><button className="btn" aria-expanded={editing === status.feed.id} onClick={() => setEditing(editing === status.feed!.id ? null : status.feed!.id)}><Icon name="edit" />Edit times</button></div>}
         <div className="row">{status.from !== null && status.peakedAt === null && now < status.from && <button className="btn" onClick={() => remind(`${starter.name} is close to its peak`, status.from!, 'Estimated by Crumbs. Check the starter before using it.')}>Peak to calendar</button>}
           {status.dueAt !== null && status.dueAt > now && <button className="btn" onClick={() => remind(`Feed ${starter.name}`, status.dueAt!, `Usual feeding ${ratioText(starter)}.`)}>Feeding to calendar</button>}</div>
       </div></section>
+    {edited && <EditTimes key={edited.id} file={file} feed={edited} onClose={() => setEditing(null)} />}
     {checking && <section className="panel box" style={{ maxWidth: 'none', marginBottom: 26 }}><h2>What do you see?</h2>{error && <div className="err" role="alert">{error}</div>}
       <div className="cols">{box('heightMm', 'Height, mm')}{box('tempC', 'Temperature, °C')}{choice('bubbles', 'Bubbles', BUBBLES)}{choice('consistency', 'Consistency', CONSISTENCIES)}{choice('aroma', 'Smell', AROMAS)}</div>
       <label>Note<input value={form.note} maxLength={1000} onChange={event => setForm({ ...form, note: event.target.value })} /></label><div><button className="btn main" onClick={saveCheck}>Save check</button></div></section>}
@@ -101,7 +107,8 @@ export function StarterDetail({ id }: { id: string }) {
           <button className="btn bad" onClick={() => attempt(async () => { await starters.setDeleted(id, true); go('starters'); notify('Starter deleted.', { label: 'Undo', run: async () => { await starters.setDeleted(id, false); go(`starter-${id}`) } }) })}>Delete</button></div></section>
     </div>
     <section className="panel" style={{ marginTop: 34 }}><h2>History</h2>{history.length ? <div className="vers">{history.slice(0, 60).map(entry => <div key={entry.id}><span><strong>{entry.title}</strong><br /><span className="small soft">{formatWhen(Date.parse(entry.at), now)}{entry.text && `, ${entry.text}`}</span></span>
-      {entry.edit && <a className="btn" href={`#feed-${id}-${entry.id}`} aria-label={`Correct feeding of ${formatWhen(Date.parse(entry.at), now)}`}>Correct</a>}</div>)}</div> : <p className="soft" style={{ marginTop: 8 }}>Feedings and checks appear here.</p>}
+      {entry.edit && <a className="btn" href={`#feed-${id}-${entry.id}`} aria-label={`Correct feeding of ${formatWhen(Date.parse(entry.at), now)}`}>Correct</a>}
+      {entry.times && <button className="btn" aria-label={`Correct ${entry.title.toLowerCase()} of ${formatWhen(Date.parse(entry.at), now)}`} onClick={() => setEditing(entry.times)}>Correct</button>}</div>)}</div> : <p className="soft" style={{ marginTop: 8 }}>Feedings and checks appear here.</p>}
       {history.length > 60 && <p className="small soft">Showing the latest 60 of {history.length}.</p>}</section>
   </>
 }

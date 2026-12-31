@@ -32,7 +32,7 @@ The title lives in the version, so a renamed recipe keeps its first name in the 
 
 ## Optional fields
 
-Added later, so older records do not have them: `experiment` and `basedOn` on versions; `used`, `equipment`, `review` and `morePhotos` on bakes; `askMode`, `learn` and `notices` in the settings.
+Added later, so older records do not have them: `experiment` and `basedOn` on versions; `used`, `equipment`, `review` and `morePhotos` on bakes; `replaces` and `cancelled` on observations; `askMode`, `learn` and `notices` in the settings.
 
 ## Backup formats
 
@@ -46,6 +46,7 @@ Added later, so older records do not have them: `experiment` and `basedOn` on ve
 | 6 | 0.7.0 | Pantry and equipment |
 | 7 | 0.9.0 | Detailed results |
 | 8 | 0.11.0 | Experiments |
+| 9 | 0.16.0 | Corrected starter times |
 
 Structure version 2 came with 0.6.0 and only added tables. Records from 0.1.0 are valid as they are.
 

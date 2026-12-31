@@ -36,7 +36,7 @@ A scale is a small record: factor, pieces, locks, target hydration and rounding.
 
 The peak is `base hours x feed size / temperature speed`. Base is 6 hours at 22°C after a 1:1:1 feed, speed is x2.5 per 10°C, and fridge time counts at 6%. These are rules of thumb taken from SourDough, not measurements, so the app shows a window and the label "Estimated". After three marked peaks, the median of that starter replaces the base and the spread of its peaks sets the window.
 
-Feedings and observations are append-only. A correction is a new feeding that points to the one it replaces.
+Feedings and observations are append-only. A correction is a new record that points to the one it replaces. `StarterRepository` hands out only the current observations.
 
 ## Cooking Mode
 

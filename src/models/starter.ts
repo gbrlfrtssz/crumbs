@@ -42,6 +42,8 @@ export const observationSchema = z.object({
   note: z.string().max(1000),
   // Only for dough seen during a bake.
   stepId: uuid.optional(), risePercent: z.number().min(0).max(1000).optional(), pace: z.enum(['faster', 'slower']).optional(),
+  // Only for a corrected time. Same rule as feedings: the old record stays.
+  replaces: uuid.optional(), cancelled: z.boolean().optional(),
 }).strict()
 
 export type Starter = z.infer<typeof starterSchema>

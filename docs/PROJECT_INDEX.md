@@ -1,6 +1,6 @@
 # Project index
 
-Version 0.15.0. Read this first in a new session, then the document for the area you will change.
+Version 0.16.0. Read this first in a new session, then the document for the area you will change.
 
 | Path | Holds |
 | --- | --- |

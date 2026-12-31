@@ -30,6 +30,32 @@ export function currentFeedings(all: readonly Feeding[]): Feeding[] {
   return all.filter(feed => !replaced.has(feed.id) && !feed.cancelled).sort((a, b) => time(b.at) - time(a.at))
 }
 
+export function currentObservations(all: readonly Observation[]): Observation[] {
+  const replaced = new Set(all.flatMap(item => item.replaces ?? []))
+  return all.filter(item => !replaced.has(item.id) && !item.cancelled)
+}
+
+export interface FeedTimes { fedAt: number; peakAt: number | null; fellAt: number | null }
+/** The feed and what was marked before the next one. */
+export function feedMarks(feed: Feeding, feedings: readonly Feeding[], observations: readonly Observation[]) {
+  const others = currentFeedings(feedings).filter(item => item.id !== feed.id).map(item => time(item.at)), fed = time(feed.at)
+  const next = Math.min(Infinity, ...others.filter(at => at > fed)), previous = Math.max(-Infinity, ...others.filter(at => at < fed))
+  const marked = (kind: Observation['kind']) => currentObservations(observations).filter(item => item.kind === kind && time(item.at) >= fed && time(item.at) < next).sort((a, b) => time(a.at) - time(b.at))
+  const peaks = marked('peak'), falls = marked('falling')
+  return { peaks, falls, previous, next, times: { fedAt: fed, peakAt: peaks.length ? time(peaks.at(-1)!.at) : null, fellAt: falls.length ? time(falls[0]!.at) : null } as FeedTimes }
+}
+/** Why these times cannot be right, or null. */
+export function timesProblem({ fedAt, peakAt, fellAt }: FeedTimes, { previous, next }: { previous: number; next: number }, now: number): string | null {
+  if (![fedAt, peakAt ?? 0, fellAt ?? 0].every(Number.isFinite)) return 'Check the dates and times.'
+  if (Math.max(fedAt, peakAt ?? 0, fellAt ?? 0) > now + 60_000) return 'One of the times is in the future.'
+  if (fedAt <= previous) return 'This is before the previous feeding.'
+  if (peakAt !== null && peakAt <= fedAt) return 'The peak must be after the feeding.'
+  if (fellAt !== null && fellAt <= fedAt) return 'The fall must be after the feeding.'
+  if (peakAt !== null && fellAt !== null && fellAt < peakAt) return 'It cannot start to fall before its peak.'
+  if (Math.max(fedAt, peakAt ?? 0, fellAt ?? 0) >= next) return 'This is after the next feeding.'
+  return null
+}
+
 /** Hours that count between two moments, with fridge time slowed down. */
 export function activeHours(from: number, to: number, celsius: number, events: readonly Observation[]) {
   const moves = events.filter(event => event.kind === 'fridge-in' || event.kind === 'fridge-out').sort((a, b) => time(a.at) - time(b.at))
@@ -73,6 +99,8 @@ export interface StarterStatus {
   from: number | null; to: number | null
   /** The user marked the peak of this feed. */
   peakedAt: number | null
+  /** The user saw it start to fall. */
+  fellAt: number | null
   dueAt: number | null
   overdue: boolean
   model: PeakModel
@@ -83,20 +111,20 @@ export function starterStatus(starter: Starter, feedings: readonly Feeding[], ob
   const now = observations.reduce((latest, item) => Math.max(latest, time(item.at)), clock)
   const model = peakModel(starter, feedings, observations)
   const feed = currentFeedings(feedings).find(item => time(item.at) <= now) ?? null
-  if (!feed) return { phase: 'no-feeding', feed, from: null, to: null, peakedAt: null, dueAt: null, overdue: false, model }
+  if (!feed) return { phase: 'no-feeding', feed, from: null, to: null, peakedAt: null, fellAt: null, dueAt: null, overdue: false, model }
   const fed = time(feed.at)
   const since = observations.filter(item => time(item.at) >= fed && time(item.at) <= now)
   const peak = since.filter(item => item.kind === 'peak').sort((a, b) => time(b.at) - time(a.at))[0]
   const peakedAt = peak ? time(peak.at) : null
   const dueAt = starter.fridgeSince ? fed + starter.fridgeEveryDays * 24 * HOUR : fed + starter.feedEveryHours * HOUR
-  const common = { feed, peakedAt, dueAt, overdue: now > dueAt, model }
+  const falls = since.filter(item => item.kind === 'falling').map(item => time(item.at)), fellAt = falls.length ? Math.min(...falls) : null
+  const common = { feed, peakedAt, fellAt, dueAt, overdue: now > dueAt, model }
   if (starter.fridgeSince) return { ...common, phase: 'fridge', from: null, to: null }
   const celsius = feed.tempC ?? starter.roomC
   const needed = model.hours * feedSize(feed), used = activeHours(fed, now, celsius, observations)
   const at = (share: number) => now + (needed * share - used) / paceAt(celsius) * HOUR
   const from = at(1 - model.spread), to = at(1 + model.spread)
-  const falling = since.some(item => item.kind === 'falling')
-  const phase = falling || (peakedAt !== null && now - peakedAt > 3 * HOUR) ? 'falling' : peakedAt !== null ? 'peak' : now < from ? 'rising' : now <= to ? 'peak' : 'falling'
+  const phase = fellAt !== null || (peakedAt !== null && now - peakedAt > 3 * HOUR) ? 'falling' : peakedAt !== null ? 'peak' : now < from ? 'rising' : now <= to ? 'peak' : 'falling'
   return { ...common, phase, from, to }
 }
 

@@ -144,6 +144,28 @@ describe('backup file', () => {
 describe('starters', () => {
   const details = { name: 'Bubbles', flour: 'Rye', ratio: { starter: 1, flour: 5, water: 5 }, roomC: 24, feedEveryHours: 24, fridgeEveryDays: 5, notes: '' }
   const fed = { at: '2026-12-20T08:00:00.000Z', starterGrams: 10, flourGrams: 50, waterGrams: 50, flour: 'Rye', tempC: 24, startHeightMm: 40, note: '' }
+  it('corrects the times of a feed, keeps the old records and survives a backup', async () => {
+    const HOUR = 3_600_000, fed = Date.now() - 10 * HOUR, iso = (at: number) => new Date(at).toISOString(), blank = { heightMm: null, tempC: null, bubbles: null, consistency: null, aroma: null, note: '' } as const
+    const jars = new StarterRepository(db), id = await jars.create(details)
+    const feedId = await jars.feed(id, { at: iso(fed), starterGrams: 20, flourGrams: 100, waterGrams: 100, flour: '', tempC: 24, startHeightMm: 40, note: 'kept' })
+    await jars.observe(id, { ...blank, at: iso(fed + 9 * HOUR), kind: 'peak' })
+    const times = { fedAt: fed - HOUR, peakAt: fed + 7 * HOUR, fellAt: fed + 8 * HOUR }
+    expect(await jars.setTimes(id, feedId, times)).toBe(true)
+    await expect(jars.setTimes(id, feedId, times)).rejects.toThrow(/changed somewhere else/)
+    let file = (await jars.get(id))!
+    expect(file.observations.map(item => [item.kind, item.at])).toEqual(expect.arrayContaining([['peak', iso(times.peakAt)], ['falling', iso(times.fellAt)]]))
+    expect([file.observations.length, await db.observations.count(), await db.feedings.count()]).toEqual([2, 3, 2])
+    const current = file.feedings.find(item => item.replaces === feedId)!
+    expect(current).toMatchObject({ at: iso(times.fedAt), note: 'kept', startHeightMm: 40 })
+    expect(await jars.setTimes(id, current.id, times)).toBe(false)
+    await expect(jars.setTimes(id, current.id, { ...times, fellAt: fed })).rejects.toThrow(/before its peak/)
+    await jars.setTimes(id, current.id, { ...times, peakAt: null })
+    file = (await jars.get(id))!
+    expect(file.observations.map(item => item.kind)).toEqual(['falling'])
+    const saved = await (await createBackup(db, '0.16.0')).text()
+    expect(JSON.parse(saved)).toMatchObject({ formatVersion: 9 })
+    expect(JSON.parse(saved).data.observations).toHaveLength(4)
+  })
   it('keeps every record, corrections included, and refuses edits', async () => {
     const jars = new StarterRepository(db), id = await jars.create(details)
     const first = await jars.feed(id, fed)

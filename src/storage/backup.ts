@@ -8,8 +8,8 @@ import { planSchema } from '../models/plan'
 import { feedingSchema, observationSchema, starterSchema } from '../models/starter'
 import { audit, whileReplacing, type CrumbsDatabase } from './database'
 
-/** 1: v0.1.0. 2: import sources, parts, as-needed amounts. 3: starters, feedings, observations. 4: bakes. 5: plans. 6: pantry, equipment. 7: detailed results. 8: experiments. */
-export const BACKUP_FORMAT = 8
+/** 1: v0.1.0. 2: import sources, parts, as-needed amounts. 3: starters, feedings, observations. 4: bakes. 5: plans. 6: pantry, equipment. 7: detailed results. 8: experiments. 9: corrected starter times. */
+export const BACKUP_FORMAT = 9
 export const BACKUP_LIMIT = 100 * 1024 * 1024
 const PHOTO_LIMIT = 5 * 1024 * 1024
 

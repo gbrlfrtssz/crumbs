@@ -3,6 +3,7 @@ import {
   feedingSchema, observationSchema, starterSchema,
   type Feeding, type FeedingDetails, type Observation, type ObservationDetails, type Starter, type StarterDetails,
 } from '../models/starter'
+import { currentObservations, feedMarks, timesProblem, type FeedTimes } from '../domain/starters'
 import { audit, requireSettings, type CrumbsDatabase } from './database'
 
 const OWNER = 'local'
@@ -24,7 +25,7 @@ export class StarterRepository {
     const [feedings, observations] = await Promise.all([
       this.db.feedings.where('starterId').equals(starter.id).toArray(), this.db.observations.where('subjectId').equals(starter.id).toArray(),
     ])
-    return { starter, feedings, observations }
+    return { starter, feedings, observations: currentObservations(observations) }
   }
 
   create(details: StarterDetails): Promise<string> {
@@ -63,6 +64,36 @@ export class StarterRepository {
       const observation = observationSchema.parse({ ...details, id: newId(), ownerId: OWNER, deviceId, subjectId, createdAt: nowIso() })
       await this.db.observations.add(observation)
       return observation.id
+    })
+  }
+  /** Corrects the times of one feed. Every old record is kept and pointed to. */
+  setTimes(starterId: string, feedingId: string, times: FeedTimes) {
+    return this.write(async deviceId => {
+      const starter = await this.db.starters.get(starterId), feed = await this.db.feedings.get(feedingId)
+      if (!starter || feed?.starterId !== starterId) throw new Error('This feeding no longer exists.')
+      const file = await this.fileOf(starter), marks = feedMarks(feed, file.feedings, file.observations)
+      if (file.feedings.some(item => item.replaces === feedingId)) throw new Error('This feeding was changed somewhere else. Open it again.')
+      const problem = timesProblem(times, marks, Date.now())
+      if (problem) throw new Error(problem)
+      const createdAt = nowIso(), iso = (at: number) => new Date(at).toISOString()
+      let changed = false
+      if (times.fedAt !== marks.times.fedAt) {
+        await this.db.feedings.add(feedingSchema.parse({ ...feed, id: newId(), deviceId, createdAt, at: iso(times.fedAt), replaces: feed.id }))
+        changed = true
+      }
+      const set = async (kind: 'peak' | 'falling', records: Observation[], before: number | null, after: number | null) => {
+        if (before === after) return
+        changed = true
+        const [first, ...rest] = records
+        for (const old of after === null ? records : rest) await this.db.observations.add(observationSchema.parse({ ...old, id: newId(), deviceId, createdAt, replaces: old.id, cancelled: true }))
+        if (after === null) return
+        const blank = { ownerId: OWNER, subjectId: starterId, kind, heightMm: null, tempC: null, bubbles: null, consistency: null, aroma: null, note: '' }
+        await this.db.observations.add(observationSchema.parse({ ...(first ?? blank), id: newId(), deviceId, createdAt, at: iso(after), ...(first && { replaces: first.id }) }))
+      }
+      await set('peak', marks.peaks, marks.times.peakAt, times.peakAt)
+      await set('falling', marks.falls, marks.times.fellAt, times.fellAt)
+      if (changed) await this.db.auditLog.add(audit('starter.timesCorrected', starterId, `Times of the feeding of ${feed.at}`))
+      return changed
     })
   }
   /** The move is stored as an event too, because fridge hours count differently. */
