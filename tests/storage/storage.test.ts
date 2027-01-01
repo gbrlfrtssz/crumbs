@@ -228,6 +228,28 @@ describe('bakes', () => {
     await repo.save(recipeId, countryLoaf({ title: 'Changed later' }), meta)
     expect((await kitchen.get(bakeId))!.bake.content.title).toBe('Country loaf')
   })
+  it('corrects when a step started, with the step before it and the timer', async () => {
+    const { kitchen, bakeId, version } = await begin(), HOUR = 3_600_000, [first, second] = version.content.steps
+    const start = Date.parse((await kitchen.get(bakeId))!.bake.startedAt)
+    await kitchen.setStepStart(bakeId, first!.id, start - 2 * HOUR, false)
+    await kitchen.completeStep(bakeId)
+    await kitchen.addTimer(bakeId, second!.id, 'moves', 300)
+    await kitchen.addTimer(bakeId, second!.id, 'paused', 300)
+    await kitchen.pauseTimer((await kitchen.get(bakeId))!.timers.find(timer => timer.label === 'paused')!)
+    const before = (await kitchen.get(bakeId))!, old = Date.parse(before.bake.steps[1]!.startedAt!), iso = new Date(old - HOUR).toISOString()
+    await kitchen.setStepStart(bakeId, second!.id, old - HOUR, true)
+    const after = (await kitchen.get(bakeId))!, find = (file: typeof after, label: string) => file.timers.find(timer => timer.label === label)!
+    expect(after.bake.startedAt).toBe(new Date(start - 2 * HOUR).toISOString())
+    expect(after.bake.steps[0]).toMatchObject({ startedAt: after.bake.startedAt, doneAt: iso })
+    expect(after.bake.steps[1]).toMatchObject({ startedAt: iso, doneAt: null, minutes: 300 })
+    expect(find(after, 'moves').endsAt).toBe(find(before, 'moves').endsAt! - HOUR)
+    expect(find(after, 'paused')).toEqual(find(before, 'paused'))
+    await kitchen.setStepStart(bakeId, second!.id, old, false)
+    expect(find((await kitchen.get(bakeId))!, 'moves').endsAt).toBe(find(after, 'moves').endsAt)
+    await expect(kitchen.setStepStart(bakeId, second!.id, Date.now() + HOUR, true)).rejects.toThrow(/future/)
+    await expect(kitchen.setStepStart(bakeId, second!.id, start - 3 * HOUR, true)).rejects.toThrow(/had not started/)
+    expect((await db.auditLog.toArray()).filter(entry => entry.action === 'bake.stepTimeCorrected')).toHaveLength(3)
+  })
   it('records why an estimate moved and never touches the recipe', async () => {
     const { kitchen, bakeId, recipeId } = await begin(), before = JSON.stringify((await repo.get(recipeId))!.versions)
     await kitchen.completeStep(bakeId)

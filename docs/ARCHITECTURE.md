@@ -44,6 +44,8 @@ A bake copies the recipe content at the start, so later edits cannot change its 
 
 Estimates move only for steps where the dough is rising or resting, in this order: measured rise, then temperature, then "faster" or "slower". Each change is stored in the bake with its reason, and in the audit log as made by the system. `recipeMinutes` keeps what the recipe said.
 
+The start of a step can be corrected. It is also the end of the step before, so both change together, and the running timers of the step can move by the same amount. The audit log keeps the old time.
+
 A timer stores the moment it ends. Web apps on iPhone cannot ring while closed or locked, so the screen says so and offers a calendar event.
 
 ## Planner

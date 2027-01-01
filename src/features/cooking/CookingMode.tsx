@@ -12,6 +12,7 @@ import { useUnits } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { formatSpan, formatWhen, useNow } from '../../ui/time'
 import { DoughNotes } from './DoughNotes'
+import { EditStepTime } from './EditStepTime'
 import { WhatYouUsed } from './WhatYouUsed'
 
 const SIGNS = ['Dough still firm', 'Dough is more elastic', 'Folds completed', 'Dough feels airy'] as const
@@ -21,6 +22,7 @@ export function CookingMode({ bake, observations, timers }: { bake: Bake; observ
   const now = useNow(timers.length ? 500 : 15_000)
   const units = useUnits()
   const [busy, setBusy] = useState(false)
+  const [editing, setEditing] = useState<{ id: string; list: boolean } | null>(null)
   const [own, setOwn] = useState('')
   const [form, setForm] = useState({ rise: '', temp: '', note: '' })
   const [wide] = useState(() => matchMedia('(min-width: 1000px)').matches)
@@ -30,6 +32,7 @@ export function CookingMode({ bake, observations, timers }: { bake: Bake; observ
   const presets = findDurations(step.text)
   const rising = isRising(step.text), wanted = targetRise(step.text)
   const latest = bake.changes.filter(change => change.stepId === step.id).at(-1)
+  const editor = (index: number) => <EditStepTime key={bake.steps[index]!.id} bake={bake} index={index} timers={timers} onClose={() => setEditing(null)} />
   const run = async (work: () => Promise<unknown>) => { setBusy(true); await attempt(work); setBusy(false) }
 
   const startTimer = (label: string, minutes: number) => { allowSound(); void run(() => bakes.addTimer(bake.id, step.id, label, minutes)) }
@@ -44,6 +47,7 @@ export function CookingMode({ bake, observations, timers }: { bake: Bake; observ
   const next = async () => {
     const running = timers.some(timer => timer.stepId === step.id && !isRinging(timer, Date.now()))
     if (running && !await ask('Finish this step?', 'Its timer is still running and will be removed.', last ? 'Finish the bake' : 'Next step')) return
+    setEditing(null)
     await run(() => bakes.completeStep(bake.id))
     scrollTo(0, 0)
   }
@@ -59,6 +63,7 @@ export function CookingMode({ bake, observations, timers }: { bake: Bake; observ
       <section>
         <p className="now">{step.text}</p>
         <p className="small soft">Started {formatWhen(here.start, now)}{endOfStep !== null && (now < here.start + step.minutes! * 60_000 ? `. Likely done about ${formatWhen(endOfStep, now)}, estimated.` : `. It has gone past the estimated ${formatSpan(step.minutes! * 60_000)}. Go by the dough.`)}</p>
+        {editing?.id === step.id && !editing.list ? editor(bake.current) : <button className="btn small" style={{ marginTop: 10 }} onClick={() => setEditing({ id: step.id, list: false })}>Edit time</button>}
         {latest && <p className="small" style={{ marginTop: 6 }}>Estimate changed from {latest.from === null ? 'none' : formatSpan(latest.from * 60_000)} to {formatSpan((latest.to ?? 0) * 60_000)}. {latest.reason}</p>}
 
         {timers.filter(timer => !isRinging(timer, now)).map(timer => <div className="timer" key={timer.id}><span><span className="small">{timer.label}</span><b className="num">{countdown(timerLeft(timer, now))}</b></span>
@@ -76,7 +81,7 @@ export function CookingMode({ bake, observations, timers }: { bake: Bake; observ
         })}>Add {formatWhen(endOfStep, now)} to calendar</button>}
 
         <div className="bar row"><button className="btn main big" disabled={busy} onClick={next}>{last ? 'Done, finish the bake' : 'Done, next step'}</button>
-          {bake.current > 0 && <button className="btn" disabled={busy} onClick={() => { void run(() => bakes.previousStep(bake.id)); scrollTo(0, 0) }}>Go back a step</button>}</div>
+          {bake.current > 0 && <button className="btn" disabled={busy} onClick={() => { setEditing(null); void run(() => bakes.previousStep(bake.id)); scrollTo(0, 0) }}>Go back a step</button>}</div>
 
         <section className="panel" style={{ marginTop: 22 }}><h2>How is the dough?</h2>
           <p className="small soft" style={{ margin: '6px 0 14px' }}>{rising ? 'What you note can move the estimate for this step. The recipe never changes.' : 'Notes are kept with this bake.'}</p>
@@ -90,9 +95,11 @@ export function CookingMode({ bake, observations, timers }: { bake: Bake; observ
       <aside>
         <details className="panel" open={wide}><summary>Ingredients</summary><table><tbody>{bake.content.ingredients.map((item, index) => <tr key={item.id}><td>{item.part && item.part !== bake.content.ingredients[index - 1]?.part && <strong>{item.part}<br /></strong>}{item.name}</td>
           <td>{item.grams === null ? 'As needed' : `${item.conversion === 'approximate' ? '~' : ''}${formatWeight(item.grams, units)}`}</td></tr>)}</tbody></table></details>
-        <details className="panel" open><summary>Timeline</summary><p className="small soft" style={{ margin: '8px 0' }}>Finished steps show real times. The rest is estimated. Change the minutes if you know better.</p>
+        <details className="panel" open><summary>Timeline</summary><p className="small soft" style={{ margin: '8px 0' }}>Finished steps show real times. Forgot to tap next? Edit when a step started. The rest is estimated. Change the minutes if you know better.</p>
           <ol className="plan">{plan.map(row => <li key={row.step.id} className={row.state}><span className="small"><strong>{formatWhen(row.start, now)}</strong>{row.state === 'done' ? `, took ${formatSpan(row.end - row.start)}` : row.guessed ? `, no time given, ${GUESS_MINUTES} min assumed` : ''}<br /><span className="clip">{row.step.text}</span></span>
-            {row.state !== 'done' && <MinutesBox key={row.step.minutes} value={row.step.minutes} label={`Minutes for step ${row.index + 1}`} onSave={minutes => run(() => bakes.setMinutes(bake.id, row.step.id, minutes))} />}</li>)}</ol>
+            <span className="row">{row.step.startedAt && row.state !== 'next' && <button className="btn small" aria-label={`Edit when step ${row.index + 1} started`} onClick={() => setEditing({ id: row.step.id, list: true })}>Edit</button>}
+            {row.state !== 'done' && <MinutesBox key={row.step.minutes} value={row.step.minutes} label={`Minutes for step ${row.index + 1}`} onSave={minutes => run(() => bakes.setMinutes(bake.id, row.step.id, minutes))} />}</span>
+            {editing?.id === row.step.id && editing.list && editor(row.index)}</li>)}</ol>
           <p style={{ marginTop: 12 }}>Likely finished about <strong>{formatWhen(plan.at(-1)!.end, now)}</strong>.</p></details>
         <WhatYouUsed bake={bake} />
         {observations.length > 0 && <details className="panel"><summary>Notes so far ({observations.length})</summary><DoughNotes observations={observations} bake={bake} now={now} /></details>}

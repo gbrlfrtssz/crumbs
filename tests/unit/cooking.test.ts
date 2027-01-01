@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adjustStep, countdown, findDurations, isRinging, isRising, schedule, stepMinutes, stepTemperature, targetRise, timerLeft } from '../../src/domain/cooking'
+import { adjustStep, countdown, findDurations, isRinging, isRising, schedule, stepMinutes, stepStartProblem, stepTemperature, targetRise, timerLeft } from '../../src/domain/cooking'
 import type { Bake, BakeStep, Timer } from '../../src/models/bake'
 
 const T0 = Date.parse('2026-12-20T08:00:00.000Z'), MIN = 60_000
@@ -20,6 +20,19 @@ describe('times inside a step', () => {
     expect(['Bulk ferment for 5 hours.', 'Rest for 30 minutes.', 'Deixe crescer.', 'Bake until risen, 30 minutes.', 'Shape.'].map(isRising)).toEqual([true, true, true, false, false])
     expect(['until doubled', 'risen by about half', 'grown 75%', 'puffy'].map(targetRise)).toEqual([100, 50, 75, null])
     expect(['at 24°C', 'Bake at 240°C', 'at 180°C'].map(stepTemperature)).toEqual([24, null, null])
+  })
+})
+
+describe('correcting when a step started', () => {
+  const bake = { current: 1, steps: [{ startedAt: new Date(T0 + 40_000).toISOString(), doneAt: at(80) }, { startedAt: at(80), doneAt: null }, { startedAt: null, doneAt: null }] } as unknown as Bake
+  const check = (index: number, minutes: number) => stepStartProblem(bake, index, T0 + minutes * MIN, T0 + 90 * MIN)
+  it('accepts times between the step before and now', () => expect([check(1, 30), check(1, 85), check(1, 0), check(0, -60)]).toEqual([null, null, null, null]))
+  it('explains what is wrong', () => {
+    expect(check(1, 91)).toMatch(/future/)
+    expect(check(1, -1)).toMatch(/Step 1 had not started/)
+    expect(check(0, 81)).toMatch(/after the step finished/)
+    expect(check(2, 85)).toMatch(/not started yet/)
+    expect(check(1, NaN)).toMatch(/Check/)
   })
 })
 

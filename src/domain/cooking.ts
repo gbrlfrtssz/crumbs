@@ -114,6 +114,18 @@ export function schedule(bake: Bake, now: number): ScheduledStep[] {
   })
 }
 
+/** Why a step cannot have started at this moment, or null when it can. */
+export function stepStartProblem(bake: Bake, index: number, at: number, now: number): string | null {
+  const step = bake.steps[index], before = bake.steps[index - 1]
+  if (!step?.startedAt) return 'This step has not started yet.'
+  if (!Number.isFinite(at)) return 'Check the time.'
+  if (at > now) return 'The time is in the future.'
+  // Typed times have no seconds, so the same minute is accepted.
+  if (before?.startedAt && at < Math.floor(Date.parse(before.startedAt) / 60_000) * 60_000) return `Step ${index} had not started yet. Correct that one first.`
+  if (step.doneAt && at > Date.parse(step.doneAt)) return 'This is after the step finished. Correct the next step first.'
+  return null
+}
+
 export const timerLeft = (timer: Timer, now: number) => timer.leftMs ?? (timer.endsAt ?? now) - now
 export const isRinging = (timer: Timer, now: number) => timer.leftMs === null && timerLeft(timer, now) <= 0
 export function countdown(ms: number) {

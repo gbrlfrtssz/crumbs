@@ -11,7 +11,7 @@ const GROWS = ['recipeVersions', 'importSources', 'feedings', 'observations', 'a
 const CHANGES = ['recipes', 'starters', 'bakes', 'plans', 'pantry', 'equipment'] as const
 /** Fields that only make sense together. */
 const TOGETHER: Partial<Record<keyof LibraryData, Record<string, string[]>>> = {
-  bakes: { progress: ['status', 'current', 'steps', 'changes', 'finishedAt'], result: ['rating', 'result', 'review'], photos: ['photoId', 'morePhotos'] },
+  bakes: { progress: ['status', 'current', 'steps', 'changes', 'startedAt', 'finishedAt'], result: ['rating', 'result', 'review'], photos: ['photoId', 'morePhotos'] },
   plans: { time: ['doughAt', 'expectedAt', 'changes'] },
   starters: { fridge: ['fridgeSince', 'reactivatingSince'] },
 }

@@ -2,6 +2,13 @@
 
 Crumbs uses [Semantic Versioning](https://semver.org). `VERSION` is the single source for the number.
 
+## [0.17.0] - 2027-01-01
+
+### Added
+
+- Edit time in Cooking Mode: correct when a step started if next step was tapped late. Every step that has started can be corrected in the timeline.
+- The step before it finishes at the same time, a running timer can move with the correction, and the estimates follow.
+
 ## [0.16.0] - 2026-12-31
 
 ### Added

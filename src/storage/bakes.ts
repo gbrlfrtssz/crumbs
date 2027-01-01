@@ -1,5 +1,5 @@
 import { learnStep } from '../domain/learning'
-import { adjustStep, stepMinutes, type DoughSigns } from '../domain/cooking'
+import { adjustStep, stepMinutes, stepStartProblem, type DoughSigns } from '../domain/cooking'
 import { bakeSchema, MORE_PHOTOS, type Bake, type Timer } from '../models/bake'
 import { contentSchema, newId, nowIso, type Category, type Media, type RecipeContent } from '../models/recipe'
 import { observationSchema, type Observation } from '../models/starter'
@@ -56,6 +56,22 @@ export class BakeRepository {
     return this.edit(id, async bake => bake.current === 0 ? {} : {
       current: bake.current - 1,
       steps: bake.steps.map((step, index) => index === bake.current ? { ...step, startedAt: null } : index === bake.current - 1 ? { ...step, doneAt: null } : step),
+    })
+  }
+  /** Corrects when a step started. The step before it ends then, and the running timers of the step can move by the same amount. */
+  setStepStart(id: string, stepId: string, at: number, moveTimers: boolean) {
+    return this.edit(id, async bake => {
+      const index = bake.steps.findIndex(item => item.id === stepId), problem = stepStartProblem(bake, index, at, Date.now())
+      if (problem) throw new Error(problem)
+      const old = Date.parse(bake.steps[index]!.startedAt!), before = bake.steps[index - 1]?.startedAt
+      const start = before ? Math.max(at, Date.parse(before)) : at, startedAt = new Date(start).toISOString()
+      if (start === old) return {}
+      if (moveTimers) await this.db.timers.where('bakeId').equals(id).filter(timer => timer.stepId === stepId && timer.endsAt !== null).modify(timer => { timer.endsAt! += start - old })
+      await this.db.auditLog.add(audit('bake.stepTimeCorrected', id, `Step ${index + 1}: ${new Date(old).toISOString()} to ${startedAt}`))
+      return {
+        steps: bake.steps.map((step, place) => place === index ? { ...step, startedAt } : place === index - 1 ? { ...step, doneAt: startedAt } : step),
+        ...(index === 0 ? { startedAt } : {}),
+      }
     })
   }
   setMinutes(id: string, stepId: string, minutes: number) {
