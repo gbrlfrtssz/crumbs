@@ -9,6 +9,7 @@ import { Findings } from '../../ui/Findings'
 import { go, useLive } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { formatWhen, useNow } from '../../ui/time'
+import { Wait } from '../../ui/Wait'
 
 export function Pantry() {
   const items = useLive(() => pantry.list(), [])
@@ -17,7 +18,7 @@ export function Pantry() {
   const [pair, setPair] = useState<[string, string]>(['', ''])
   const [swapKind, setSwapKind] = useState<IngredientKind>('yeast')
   const [amount, setAmount] = useState('10')
-  if (!items || !deleted) return <p className="soft" role="status">Loading…</p>
+  if (!items || !deleted) return <Wait />
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const shown = items.filter(item => { const text = `${item.name} ${INGREDIENT_KINDS[item.kind]} ${describePantry(item)} ${item.notes}`.toLowerCase(); return words.every(word => text.includes(word)) })
   const [a, b] = pair.map(id => items.find(item => item.id === id))
@@ -51,7 +52,7 @@ const ROWS: [string, (item: PantryItem) => string][] = [
 
 export function PantryForm({ id }: { id: string | null }) {
   const item = useLive(async () => id ? await pantry.get(id) : null, [id])
-  if (item === undefined) return <p className="soft" role="status">Loading…</p>
+  if (item === undefined) return <Wait />
   if (id && !item) return <div className="empty"><h1>Ingredient not found</h1><a className="btn" href="#ingredients">Go to ingredients</a></div>
   return <Form key={item?.id} item={item} />
 }

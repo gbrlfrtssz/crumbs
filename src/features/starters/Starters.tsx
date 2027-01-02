@@ -6,12 +6,13 @@ import { Icon } from '../../ui/Icon'
 import { Jar } from '../../ui/Jar'
 import { useNow } from '../../ui/time'
 import { StarterStatusLine } from './StarterStatusLine'
+import { Wait } from '../../ui/Wait'
 
 export function Starters() {
   const files = useLive(() => starters.list(), [])
   const deleted = useLive(() => starters.list({ deleted: true }), [])
   const now = useNow()
-  if (!files || !deleted) return <p className="soft" role="status">Loading starters…</p>
+  if (!files || !deleted) return <Wait title="Starters" text="Loading starters…" />
   return <>
     <div className="row between"><h1>Starters</h1><a className="btn main" href="#new-starter"><Icon name="plus" />New starter</a></div>
     {files.length ? <div className="grid">{files.map(({ starter, feedings, observations }) => {

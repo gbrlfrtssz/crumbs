@@ -5,13 +5,14 @@ import type { Ingredient } from '../../models/recipe'
 import { bakes, recipes } from '../../storage'
 import { useLive, useUnits } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
+import { Wait } from '../../ui/Wait'
 
 export function CompareVersions({ id }: { id: string }) {
   const found = useLive(() => recipes.get(id), [id])
   const history = useLive(() => bakes.list(id), [id])
   const units = useUnits()
   const [pair, setPair] = useState<[string, string] | null>(null)
-  if (found === undefined || !history) return <p className="soft" role="status">Loading…</p>
+  if (found === undefined || !history) return <Wait />
   if (!found || found.versions.length < 2) return <div className="empty"><h1>Nothing to compare yet</h1><a className="btn" href={found ? `#recipe-${id}` : '#recipes'}>Back</a></div>
   const { versions, recipe } = found, newest = versions.at(-1)!
   // By default: the newest version against the one it came from.

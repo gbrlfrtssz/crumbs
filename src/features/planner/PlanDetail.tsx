@@ -9,6 +9,7 @@ import { go, useLive, useUnits } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { formatSpan, formatWhen, useNow } from '../../ui/time'
 import { Timeline } from './Timeline'
+import { Wait } from '../../ui/Wait'
 
 export function PlanDetail({ id }: { id: string }) {
   const found = useLive(async () => {
@@ -19,7 +20,7 @@ export function PlanDetail({ id }: { id: string }) {
   }, [id])
   const past = useLive(async () => (await db.settings.get('local'))?.learn === false ? [] : bakes.list(), [])
   const now = useNow(), units = useUnits()
-  if (found === undefined) return <p className="soft" role="status">Loading…</p>
+  if (found === undefined) return <Wait />
   const content = found?.recipe?.versions.find(version => version.id === found.plan.versionId)?.content
   if (!found || !content) return <div className="empty"><h1>Plan not found</h1><a className="btn" href="#planner">Go to planner</a></div>
   const { plan, file } = found

@@ -12,13 +12,14 @@ import { attempt, notify } from '../../ui/feedback'
 import { go, useLive, useUnits } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { NumberField } from '../../ui/NumberField'
+import { Wait } from '../../ui/Wait'
 
 export function ScaleRecipe({ id }: { id: string }) {
   const found = useLive(async () => {
     const item = await recipes.get(id)
     return item && { item, saved: await recipes.getScale(id, item.version.id) }
   }, [id])
-  if (found === undefined) return <p className="soft" role="status">Loading recipe…</p>
+  if (found === undefined) return <Wait text="Loading recipe…" />
   if (!found || found.item.recipe.deletedAt) return <div className="empty"><h1>Recipe not found</h1><a className="btn" href="#recipes">Go to recipes</a></div>
   return <ScaleForm key={found.item.version.id} item={found.item} saved={found.saved} />
 }

@@ -6,6 +6,7 @@ import { attempt, notify } from '../../ui/feedback'
 import { useLive } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { RecipeCard } from './RecipeCard'
+import { Wait } from '../../ui/Wait'
 
 const FIELDS = [
   ['time', 'Total time', [['', 'Any'], ['low', 'Up to 2 hours'], ['mid', '2 to 8 hours'], ['high', 'Over 8 hours']]],
@@ -25,7 +26,7 @@ export function RecipeList() {
   const all = useLive(() => recipes.list(), [])
   const deleted = useLive(() => recipes.list({ deleted: true }), [])
   const change = (part: Partial<LibraryFilters>) => { remembered = { ...filters, ...part }; setFilters(remembered) }
-  if (!all || !deleted) return <p className="soft" role="status">Loading recipes…</p>
+  if (!all || !deleted) return <Wait title="Recipes" text="Loading recipes…" />
   const shown = filterLibrary(all, filters)
   const active = FIELDS.filter(([key]) => key !== 'sort' && filters[key]).length
 

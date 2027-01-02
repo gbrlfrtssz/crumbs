@@ -11,13 +11,14 @@ import { useLive } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { LiveCheck } from '../../ui/LiveCheck'
 import { formatSpan } from '../../ui/time'
+import { Wait } from '../../ui/Wait'
 
 export function ProfilePage() {
   const all = useLive(() => readFacts(db), [])
   const jars = useLive(() => starters.list(), [])
   const learn = useLive(async () => (await db.settings.get('local'))?.learn !== false, [])
   const [recipe, setRecipe] = useState('')
-  if (!all || !jars) return <p className="soft" role="status">Loading…</p>
+  if (!all || !jars) return <Wait />
   const names = new Map(all.filter(item => item.bake.status === 'finished').map(item => [item.bake.recipeId, item.bake.content.title]))
   const facts = recipe ? all.filter(item => item.bake.recipeId === recipe) : all
   const me = profileOf(facts), found = patterns(facts)

@@ -4,11 +4,12 @@ import { useLive } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { Illustration } from '../../ui/RecipeImage'
 import { formatWhen, useNow } from '../../ui/time'
+import { Wait } from '../../ui/Wait'
 
 export function Planner() {
   const all = useLive(() => plans.list(), [])
   const now = useNow()
-  if (!all) return <p className="soft" role="status">Loading…</p>
+  if (!all) return <Wait title="Planner" />
   const open = all.filter(plan => !plan.doneAt).sort((a, b) => a.doughAt.localeCompare(b.doughAt))
   const done = all.filter(plan => plan.doneAt).sort((a, b) => b.doughAt.localeCompare(a.doughAt))
   return <>

@@ -11,6 +11,7 @@ import { ask, attempt, messageOf, notify } from '../../ui/feedback'
 import { go } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { TimeFields } from '../../ui/TimeFields'
+import { Wait } from '../../ui/Wait'
 
 const LABELS = {
   exact: ['ok', 'Exact'], set: ['ok', 'Set by you'], needed: ['ok', 'As needed'], approximate: ['about', 'Approximate'], missing: ['need', 'Needs a weight'],
@@ -19,7 +20,7 @@ const LABELS = {
 export function ImportReview() {
   const [draft, setDraft] = useState<ImportDraft | null | undefined>()
   useEffect(() => { void attempt(async () => setDraft((await recipes.getImport()) ?? null)) }, [])
-  if (draft === undefined) return <p className="soft" role="status">Loading…</p>
+  if (draft === undefined) return <Wait />
   if (!draft) return <div className="empty"><h1>Nothing to review</h1><a className="btn" href="#add-recipe">Add a recipe</a></div>
   return <ReviewForm start={draft} />
 }

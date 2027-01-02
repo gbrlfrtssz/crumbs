@@ -12,6 +12,7 @@ import { Jar } from '../../ui/Jar'
 import { formatSpan, formatWhen, useNow } from '../../ui/time'
 import { EditTimes } from './EditTimes'
 import { ratioText, StarterStatusLine } from './StarterStatusLine'
+import { Wait } from '../../ui/Wait'
 
 const EMPTY = { heightMm: '', tempC: '', bubbles: '', consistency: '', aroma: '', note: '' }
 const EVENTS = { check: 'Check', peak: 'Peak', falling: 'Started to fall', 'fridge-in': 'Went into the fridge', 'fridge-out': 'Came out of the fridge', dough: 'Dough' } as const
@@ -24,7 +25,7 @@ export function StarterDetail({ id }: { id: string }) {
   const [editing, setEditing] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [need, setNeed] = useState('')
-  if (file === undefined) return <p className="soft" role="status">Loading starter…</p>
+  if (file === undefined) return <Wait text="Loading starter…" />
   if (!file || file.starter.deletedAt) return <div className="empty"><h1>Starter not found</h1><p className="soft">{file && 'It is in Deleted starters, where you can restore it.'}</p><a className="btn" href="#starters">Go to starters</a></div>
 
   const { starter, feedings, observations } = file

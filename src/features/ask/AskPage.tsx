@@ -10,6 +10,7 @@ import { CertaintyPill } from '../../ui/Findings'
 import { useLive } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { formatSpan, formatWhen, useNow } from '../../ui/time'
+import { Wait } from '../../ui/Wait'
 
 export function AskPage({ id }: { id: string }) {
   const now = useNow()
@@ -21,7 +22,7 @@ export function AskPage({ id }: { id: string }) {
     const [scale, jars, tools, history, settings] = await Promise.all([recipes.getScale(id, found.version.id), starters.list(), equipment.list(), readFacts(db, id), db.settings.get('local')])
     return { found, scale, jars, tools, history, mode: settings?.askMode ?? 'expert' as AskMode }
   }, [id])
-  if (data === undefined) return <p className="soft" role="status">Loading…</p>
+  if (data === undefined) return <Wait />
   if (!data || data.found.recipe.deletedAt) return <div className="empty"><h1>Recipe not found</h1><a className="btn" href="#recipes">Go to recipes</a></div>
   const { found, scale, jars, tools, history, mode } = data
   const active = history.find(item => item.bake.status === 'active')?.bake ?? null

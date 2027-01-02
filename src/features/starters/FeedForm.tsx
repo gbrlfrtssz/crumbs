@@ -8,10 +8,11 @@ import { attempt, notify } from '../../ui/feedback'
 import { go, useLive } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { toLocalInput } from '../../ui/time'
+import { Wait } from '../../ui/Wait'
 
 export function FeedForm({ id, correcting }: { id: string; correcting: string | null }) {
   const file = useLive(() => starters.get(id), [id])
-  if (file === undefined) return <p className="soft" role="status">Loading…</p>
+  if (file === undefined) return <Wait />
   const old = correcting && file ? currentFeedings(file.feedings).find(item => item.id === correcting) : undefined
   if (!file || (correcting && !old)) return <div className="empty"><h1>{file ? 'Feeding not found' : 'Starter not found'}</h1><a className="btn" href="#starters">Go to starters</a></div>
   return <Form file={file} old={old ?? null} />

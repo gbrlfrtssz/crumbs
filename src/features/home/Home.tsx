@@ -6,6 +6,7 @@ import { Icon } from '../../ui/Icon'
 import { Illustration, RecipeImage } from '../../ui/RecipeImage'
 import { formatWhen, useNow } from '../../ui/time'
 import { RecipeCard } from '../recipes/RecipeCard'
+import { Wait } from '../../ui/Wait'
 
 const WEEK = 7 * 24 * 60 * 60 * 1000
 
@@ -17,7 +18,7 @@ export function Home() {
   const running = useLive(async () => (await bakes.list()).filter(bake => bake.status === 'active'), [])
   const coming = useLive(async () => (await plans.list()).filter(plan => !plan.doneAt).sort((a, b) => a.doughAt.localeCompare(b.doughAt))[0] ?? null, [])
   const now = useNow()
-  if (!all || !settings) return <p className="soft" role="status">Loading…</p>
+  if (!all || !settings) return <Wait />
   const sorted = [...all].sort((a, b) => b.recipe.createdAt.localeCompare(a.recipe.createdAt))
   const lead = sorted.find(item => item.recipe.favourite) ?? sorted[0]
   const last = settings.lastBackupAt

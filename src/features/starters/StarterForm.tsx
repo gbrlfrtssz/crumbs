@@ -6,10 +6,11 @@ import { starters } from '../../storage'
 import { attempt, notify } from '../../ui/feedback'
 import { go, useLive } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
+import { Wait } from '../../ui/Wait'
 
 export function StarterForm({ id }: { id: string | null }) {
   const file = useLive(async () => id ? await starters.get(id) : null, [id])
-  if (file === undefined) return <p className="soft" role="status">Loading…</p>
+  if (file === undefined) return <Wait />
   if (id && !file) return <div className="empty"><h1>Starter not found</h1><a className="btn" href="#starters">Go to starters</a></div>
   return <Form starter={file?.starter ?? null} />
 }

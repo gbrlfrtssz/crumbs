@@ -3,6 +3,7 @@ import { currentFeedings } from '../../domain/starters'
 import { bakes, recipes, starters } from '../../storage'
 import { go, useLive } from '../../ui/hooks'
 import { formatWhen, useNow } from '../../ui/time'
+import { Wait } from '../../ui/Wait'
 
 interface Entry { kind: 'bake' | 'starter' | 'recipe'; id: string; at: string; title: string; text: string; href: string }
 const EVENTS: Record<string, string> = { check: 'Checked', peak: 'Marked the peak of', falling: 'Saw the fall of', 'fridge-in': 'Put in the fridge:', 'fridge-out': 'Took out of the fridge:' }
@@ -24,7 +25,7 @@ export function Activity() {
       ]),
     ].sort((a, b) => b.at.localeCompare(a.at))
   }, [])
-  if (!entries) return <p className="soft" role="status">Loading activity…</p>
+  if (!entries) return <Wait title="Activity" text="Loading activity…" />
   const kinds = { all: 'All', bake: 'Bakes', starter: 'Starters', recipe: 'Recipes' } as const
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const shown = entries.filter(entry => (tab === 'all' || entry.kind === tab) && words.every(word => `${entry.title} ${entry.text}`.toLowerCase().includes(word)))

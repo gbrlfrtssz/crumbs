@@ -12,6 +12,7 @@ import { ask, attempt, messageOf, notify } from '../../ui/feedback'
 import { go } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { TimeFields } from '../../ui/TimeFields'
+import { Wait } from '../../ui/Wait'
 
 type TextField = 'title' | 'description' | 'tags' | 'oven' | 'yieldText' | 'note'
 
@@ -31,7 +32,7 @@ export function RecipeEditor({ id, basedOn = null }: { id: string | null; basedO
     })
     return () => { active = false }
   }, [id, basedOn])
-  if (loaded === undefined) return <p className="soft" role="status">Loading…</p>
+  if (loaded === undefined) return <Wait />
   if (!loaded) return <div className="empty"><h1>Recipe not found</h1><a className="btn" href="#recipes">Go to recipes</a></div>
   return <EditorForm {...loaded} />
 }

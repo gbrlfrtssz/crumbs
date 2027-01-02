@@ -10,6 +10,7 @@ import { go, useLive, useUnits } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { formatSpan, formatWhen, toLocalInput, useNow } from '../../ui/time'
 import { Timeline } from './Timeline'
+import { Wait } from '../../ui/Wait'
 
 const tomorrow = () => { const day = new Date(); day.setDate(day.getDate() + 1); day.setHours(9, 0, 0, 0); return toLocalInput(day.getTime()) }
 
@@ -28,7 +29,7 @@ export function PlanForm({ recipeId }: { recipeId: string | null }) {
   const scale = useLive(async () => chosen && versionId ? recipes.getScale(chosen, versionId) : null, [chosen, versionId])
   const past = useLive(async () => (await db.settings.get('local'))?.learn === false ? [] : bakes.list(), [])
   const units = useUnits(), now = useNow()
-  if (!library || !jars) return <p className="soft" role="status">Loading…</p>
+  if (!library || !jars) return <Wait />
 
   const content = item && (scale ? scaledContent(item.version.content, scale) : item.version.content)
   const need = content ? starterNeed(content) : null

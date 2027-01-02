@@ -5,12 +5,13 @@ import { readFacts } from '../../storage/insight'
 import { useLive, useUnits } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { formatSpan, formatWhen, useNow } from '../../ui/time'
+import { Wait } from '../../ui/Wait'
 
 export function CompareBakes({ a, b }: { a: string; b: string }) {
   const found = useLive(async () => { const all = await readFacts(db), versions = await db.recipeVersions.toArray()
     return { pair: [a, b].map(id => all.find(item => item.bake.id === id)), number: (id: string) => versions.find(item => item.id === id)?.number ?? '?' } }, [a, b])
   const now = useNow(), units = useUnits()
-  if (!found) return <p className="soft" role="status">Loading…</p>
+  if (!found) return <Wait />
   const [one, two] = found.pair
   if (!one || !two) return <div className="empty"><h1>Bake not found</h1><a className="btn" href="#activity">Go to activity</a></div>
   const minutes = (value: number | null) => value === null ? '' : formatSpan(value * 60_000)

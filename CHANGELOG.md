@@ -2,6 +2,12 @@
 
 Crumbs uses [Semantic Versioning](https://semver.org). `VERSION` is the single source for the number.
 
+## [0.17.1] - 2027-01-02
+
+### Changed
+
+- "Loading…" only shows when a screen takes longer than 300 ms, so it no longer flashes. Starters, Recipes, Planner and Activity keep their title while they wait.
+
 ## [0.17.0] - 2027-01-01
 
 ### Added

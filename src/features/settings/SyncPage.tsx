@@ -7,6 +7,7 @@ import { ask, attempt, notify } from '../../ui/feedback'
 import { useLive } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { LiveCheck } from '../../ui/LiveCheck'
+import { Wait } from '../../ui/Wait'
 
 export function SyncPage() {
   const config = useLive(async () => (await sync.config()) ?? null, [])
@@ -15,7 +16,7 @@ export function SyncPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [choices, setChoices] = useState<Record<string, Side>>({})
-  if (config === undefined) return <p className="soft" role="status">Loading…</p>
+  if (config === undefined) return <Wait />
   const run = async (picked?: Map<string, Side>) => {
     setBusy(true)
     const outcome = await attempt(() => sync.run(picked))

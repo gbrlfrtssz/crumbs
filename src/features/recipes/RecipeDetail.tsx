@@ -15,6 +15,7 @@ import { go, useLive, useUnits } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
 import { formatWhen, useNow } from '../../ui/time'
 import { RecipeImage } from '../../ui/RecipeImage'
+import { Wait } from '../../ui/Wait'
 
 export function RecipeDetail({ id }: { id: string }) {
   const found = useLive(() => recipes.get(id), [id])
@@ -29,7 +30,7 @@ export function RecipeDetail({ id }: { id: string }) {
   const source = useLive(async () => (await recipes.source(id)) ?? null, [id])
   const [busy, setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  if (found === undefined) return <p className="soft" role="status">Loading recipe…</p>
+  if (found === undefined) return <Wait text="Loading recipe…" />
   if (!found || found.recipe.deletedAt) return <div className="empty">
     <h1>Recipe not found</h1><p className="soft">{found ? 'It is in Recently deleted, where you can restore it.' : 'It may be on another device.'}</p>
     <a className="btn" href="#recipes">Go to recipes</a></div>

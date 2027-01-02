@@ -5,6 +5,7 @@ import { bakes, equipment } from '../../storage'
 import { attempt, notify } from '../../ui/feedback'
 import { go, useLive } from '../../ui/hooks'
 import { Icon } from '../../ui/Icon'
+import { Wait } from '../../ui/Wait'
 
 const describe = (item: Equipment) => [EQUIPMENT[item.type], item.maxC !== null && `up to ${item.maxC}°C`, item.offsetC !== null && `measured ${Math.abs(item.offsetC)}°C ${item.offsetC >= 0 ? 'hotter' : 'cooler'} than the dial`,
   item.precisionG !== null && `steps of ${item.precisionG} g`, item.capacityG !== null && `takes ${item.capacityG} g`].filter(Boolean).join(', ')
@@ -13,7 +14,7 @@ export function Kitchen() {
   const items = useLive(() => equipment.list(), [])
   const deleted = useLive(() => equipment.list({ deleted: true }), [])
   const history = useLive(() => bakes.list(), [])
-  if (!items || !deleted || !history) return <p className="soft" role="status">Loading…</p>
+  if (!items || !deleted || !history) return <Wait />
   return <>
     <a className="btn" href="#recipes"><Icon name="back" />Recipes</a>
     <div className="row between" style={{ marginTop: 16 }}><h1>Kitchen</h1><a className="btn main" href="#new-equipment"><Icon name="plus" />Add equipment</a></div>
@@ -27,7 +28,7 @@ export function Kitchen() {
 }
 export function EquipmentForm({ id }: { id: string | null }) {
   const item = useLive(async () => id ? await equipment.get(id) : null, [id])
-  if (item === undefined) return <p className="soft" role="status">Loading…</p>
+  if (item === undefined) return <Wait />
   if (id && !item) return <div className="empty"><h1>Equipment not found</h1><a className="btn" href="#kitchen">Go to kitchen</a></div>
   return <Form key={item?.id} item={item} />
 }
